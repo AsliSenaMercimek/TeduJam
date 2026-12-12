@@ -1,41 +1,38 @@
-import {
-  AlertOctagon,
-  Lock,
-  AlertTriangle,
-  CheckCircle2,
-  Activity,
-} from 'lucide-react';
-
 const STATUS_META = {
   critical: {
-    labelTR: 'KRİTİK',
-    Icon: AlertOctagon,
-    badgeClass: 'bg-status-critical/20 text-status-critical border-status-critical/50',
-    cardBorder: 'border-status-critical/60',
+    code: '[CRITICAL]',
+    badgeClass: 'border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]',
+    barClass: 'bg-[#EF4444]',
   },
   blocked: {
-    labelTR: 'KİLİTLİ',
-    Icon: Lock,
-    badgeClass: 'bg-status-blocked/20 text-status-blocked border-status-blocked/50',
-    cardBorder: 'border-status-blocked/60',
+    code: '[BLOCKED]',
+    badgeClass: 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]',
+    barClass: 'bg-[#F5A623]',
   },
   degraded: {
-    labelTR: 'ZAYIF',
-    Icon: AlertTriangle,
-    badgeClass: 'bg-status-degraded/20 text-status-degraded border-status-degraded/50',
-    cardBorder: 'border-status-degraded/50',
+    code: '[DEGRADED]',
+    badgeClass: 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]',
+    barClass: 'bg-[#F5A623]',
   },
   nominal: {
-    labelTR: 'NOMİNAL',
-    Icon: CheckCircle2,
-    badgeClass: 'bg-status-nominal/20 text-status-nominal border-status-nominal/50',
-    cardBorder: 'border-status-nominal/50',
+    code: '[NOMINAL]',
+    badgeClass: 'border-[#10B981] bg-[#10B981]/15 text-[#10B981]',
+    barClass: 'bg-[#10B981]',
   },
+};
+
+const SYS_CODE = {
+  power: 'SYS-PWR',
+  life: 'SYS-LIFE',
+  attitude: 'SYS-ATT',
+  dock: 'DOCK-LOCK',
+  comms: 'SYS-COMMS',
+  hab: 'HAB-CORE',
 };
 
 function formatReading(mod) {
   if (mod.unit === 'boolean_01') {
-    return mod.reading === 1 ? 'Açık (1)' : 'Kilitli (0)';
+    return mod.reading === 1 ? 'OPEN (1)' : 'LOCKED (0)';
   }
   return `${mod.reading} ${mod.unit}`;
 }
@@ -49,17 +46,14 @@ export default function ModuleListFallback({
   return (
     <section
       aria-label="İstasyon Modülleri Erişilebilir Liste"
-      className="rounded-xl border border-space-700 bg-space-900 p-4"
+      className="tac-panel p-4"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Activity className="h-4 w-4 text-aurora-emerald" aria-hidden="true" />
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-frost-200">
-            İstasyon Modülleri (Klavye &amp; Erişilebilir Görünüm)
-          </h2>
-        </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#262B34] pb-2">
+        <span className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+          [ SYSTEM TELEMETRY MATRIX // 6 MODULES ]
+        </span>
         {fallbackReason && (
-          <span className="rounded-md bg-space-800 px-2 py-0.5 text-xs text-frost-400">
+          <span className="font-mono text-[11px] text-[#64748B]">
             {fallbackReason}
           </span>
         )}
@@ -68,7 +62,6 @@ export default function ModuleListFallback({
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {modules.map((mod) => {
           const meta = STATUS_META[mod.status] ?? STATUS_META.nominal;
-          const Icon = meta.Icon;
           const isSelected = selectedModuleId === mod.id;
 
           return (
@@ -77,47 +70,36 @@ export default function ModuleListFallback({
               type="button"
               aria-pressed={isSelected}
               onClick={() => onModuleSelect(mod.id)}
-              className={`group flex flex-col justify-between rounded-xl border p-3.5 text-left transition ${
+              className={`flex flex-col justify-between border p-3.5 text-left font-mono transition ${
                 isSelected
-                  ? 'border-aurora-gold bg-space-800 ring-2 ring-aurora-gold/40'
-                  : `${meta.cardBorder} bg-space-950/70 hover:bg-space-800/80`
+                  ? 'border-[#F5A623] bg-[#181C24]'
+                  : 'border-[#262B34] bg-[#0A0C0F] hover:border-[#64748B]'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="block text-sm font-bold text-frost-50">
-                    {mod.name}
+                  <span className="block text-[10px] tracking-widest text-[#64748B]">
+                    {SYS_CODE[mod.id] ?? mod.id.toUpperCase()}
                   </span>
-                  <span className="font-mono text-xs text-frost-400">
-                    #{mod.id}
+                  <span className="font-sans text-sm font-bold text-[#E2E8F0]">
+                    {mod.name}
                   </span>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-bold ${meta.badgeClass}`}
+                  className={`border px-1.5 py-0.5 text-[10px] font-bold ${meta.badgeClass}`}
                 >
-                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-                  {meta.labelTR}
+                  {meta.code}
                 </span>
               </div>
 
-              <div className="mt-3 space-y-1.5">
-                <div className="flex items-center justify-between text-xs text-frost-200">
-                  <span>Sağlık: %{mod.health_percent}</span>
-                  <span className="font-mono">
-                    {formatReading(mod)}
-                  </span>
+              <div className="mt-3 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between text-[#CBD5E1]">
+                  <span>INT: {mod.health_percent}%</span>
+                  <span className="font-bold">{formatReading(mod)}</span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-space-900">
+                <div className="h-1.5 w-full bg-[#12151B] ring-1 ring-[#262B34]">
                   <div
-                    className={`h-full transition-all duration-300 ${
-                      mod.status === 'nominal'
-                        ? 'bg-status-nominal'
-                        : mod.status === 'critical'
-                          ? 'bg-status-critical'
-                          : mod.status === 'blocked'
-                            ? 'bg-status-blocked'
-                            : 'bg-status-degraded'
-                    }`}
+                    className={`h-full transition-all duration-300 ${meta.barClass}`}
                     style={{ width: `${mod.health_percent}%` }}
                   />
                 </div>

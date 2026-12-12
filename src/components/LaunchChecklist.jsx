@@ -1,83 +1,83 @@
-import { CheckCircle2, XCircle, Rocket } from 'lucide-react';
+import { Rocket } from 'lucide-react';
 import { checkLaunchReadiness } from '../engine/simulationEngine.js';
 
 export default function LaunchChecklist({ state, onLaunch }) {
   const readiness = checkLaunchReadiness(state);
   const departed = state.mission.departed;
+  const passedCount = readiness.checks.filter((c) => c.ok).length;
+  const totalCount = readiness.checks.length;
 
   return (
     <section
       aria-label="Kapsül Ayrılış Kontrol Listesi"
-      className="rounded-xl border border-space-700 bg-space-900 p-4"
+      className="tac-panel p-4"
     >
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-frost-200">
-          Kapsül Ayrılış Kontrol Listesi
-        </h2>
+      {/* Üst Başlık */}
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-[#262B34] pb-2.5">
+        <div className="min-w-0">
+          <span className="block font-mono text-[10px] tracking-widest text-[#64748B]">
+            [CHK-03] // LAUNCH CLEARANCE MATRIX
+          </span>
+          <h2 className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+            [ PRE-FLIGHT RETURN CHECKLIST // {passedCount} OF {totalCount} COMPLETED ]
+          </h2>
+        </div>
         <span
-          className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+          className={`shrink-0 border px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider ${
             departed
-              ? 'bg-aurora-gold/20 text-aurora-gold'
+              ? 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]'
               : readiness.ready
-                ? 'bg-status-nominal/20 text-status-nominal'
-                : 'bg-space-800 text-frost-400'
+                ? 'border-[#10B981] bg-[#10B981]/15 text-[#10B981]'
+                : 'border-[#EF4444]/70 bg-[#EF4444]/10 text-[#EF4444]'
           }`}
         >
-          {departed
-            ? 'AYRILDI'
-            : readiness.ready
-              ? 'KALKIŞA HAZIR'
-              : `${readiness.checks.filter((c) => c.ok).length}/${readiness.checks.length}`}
+          {departed ? 'DEPARTED' : readiness.ready ? 'CLEARED' : 'LOCKED'}
         </span>
       </div>
 
-      <ul className="space-y-2">
+      {/* Hairline-divided high-density checklist */}
+      <ul className="divide-y divide-[#262B34] border border-[#262B34] bg-[#0A0C0F]/80">
         {readiness.checks.map((item) => (
           <li
             key={item.id}
-            className={`flex items-start gap-2.5 rounded-lg border px-3 py-2 text-sm ${
-              item.ok
-                ? 'border-status-nominal/30 bg-status-nominal/10'
-                : 'border-space-800 bg-space-950/60'
-            }`}
+            className="flex items-start gap-2.5 px-3 py-2 font-mono text-xs"
           >
-            {item.ok ? (
-              <CheckCircle2
-                className="mt-0.5 h-4 w-4 shrink-0 text-status-nominal"
-                aria-hidden="true"
-              />
-            ) : (
-              <XCircle
-                className="mt-0.5 h-4 w-4 shrink-0 text-status-critical"
-                aria-hidden="true"
-              />
-            )}
-            <div className="min-w-0">
-              <p className="font-medium text-frost-50">{item.labelTR}</p>
-              <p className="text-xs text-frost-400">{item.detailTR}</p>
+            <span
+              className={`mt-0.5 shrink-0 font-bold ${
+                item.ok ? 'text-[#10B981]' : 'text-[#EF4444]'
+              }`}
+            >
+              {item.ok ? '[ OK ]' : '[ FAULT ]'}
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-[#E2E8F0]">{item.labelTR}</p>
+              <p className="mt-0.5 text-[11px] text-[#64748B]">{item.detailTR}</p>
             </div>
           </li>
         ))}
       </ul>
 
+      {/* Tactical Launch Button */}
       <button
         type="button"
         onClick={onLaunch}
         disabled={departed}
-        className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${
+        className={`mt-3.5 flex w-full items-center justify-center gap-2 border px-4 py-3 font-mono text-xs font-bold tracking-wider transition ${
           departed
-            ? 'cursor-default border border-aurora-gold/40 bg-aurora-gold/20 text-aurora-gold'
+            ? 'cursor-default border-[#F5A623]/60 bg-[#F5A623]/15 text-[#F5A623]'
             : readiness.ready
-              ? 'bg-gradient-to-r from-status-nominal to-aurora-emerald text-space-950 shadow-lg shadow-aurora-emerald/20 hover:opacity-95'
-              : 'border border-space-700 bg-space-800 text-frost-200 hover:border-status-blocked/60'
+              ? 'border-[#10B981] bg-[#10B981] text-[#0A0C0F] hover:bg-[#10B981]/90'
+              : 'tac-hazard border-[#F5A623]/70 bg-[#0A0C0F] text-[#F5A623] hover:border-[#EF4444]'
         }`}
       >
-        <Rocket className="h-4 w-4" aria-hidden="true" />
-        {departed
-          ? 'Kapsül Dünya Yolunda!'
-          : readiness.ready
-            ? 'Kapsülü Ayır (Launch)'
-            : 'Kapsülü Ayır (Eksikleri Kontrol Et)'}
+        <Rocket className="h-4 w-4 shrink-0" aria-hidden="true" />
+        <span className="truncate">
+          {departed
+            ? 'HOMECOMING CAPSULE IN TRANSIT // EARTH BOUND'
+            : readiness.ready
+              ? 'LAUNCH HOMECOMING CAPSULE [ AUTHORIZED ]'
+              : 'LAUNCH HOMECOMING CAPSULE [ LOCKED: RESOLVE FAULTS ]'}
+        </span>
       </button>
     </section>
   );

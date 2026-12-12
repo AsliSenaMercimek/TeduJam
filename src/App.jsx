@@ -607,26 +607,26 @@ export default function App() {
         onReset={handleReset}
       />
 
-      {/* Yüzen Toast Bildirimi (Aşağı kaydırıldığında da görünür) */}
+      {/* Yüzen Taktiksel Toast Bildirimi */}
       {ctrl.toast && (
         <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-50 flex justify-end sm:left-auto">
           <div
             role={ctrl.toast.kind === 'error' ? 'alert' : 'status'}
-            className={`pointer-events-auto flex max-w-md items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-md ${
+            className={`pointer-events-auto flex max-w-md items-start justify-between gap-3 border px-4 py-3 font-mono text-xs font-medium shadow-2xl backdrop-blur-md ${
               ctrl.toast.kind === 'error'
-                ? 'border-status-critical bg-space-950/95 text-frost-50 ring-1 ring-status-critical/40'
+                ? 'border-[#EF4444] bg-[#0A0C0F]/95 text-[#E2E8F0]'
                 : ctrl.toast.kind === 'success'
-                  ? 'border-status-nominal/70 bg-space-950/95 text-frost-50 ring-1 ring-status-nominal/30'
-                  : 'border-aurora-gold/50 bg-space-950/95 text-frost-200'
+                  ? 'border-[#10B981] bg-[#0A0C0F]/95 text-[#E2E8F0]'
+                  : 'border-[#F5A623] bg-[#0A0C0F]/95 text-[#CBD5E1]'
             }`}
           >
             <div className="flex items-start gap-2.5">
               {ctrl.toast.kind === 'error' ? (
-                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-critical" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]" />
               ) : ctrl.toast.kind === 'success' ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-nominal" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#10B981]" />
               ) : (
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-aurora-gold" />
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#F5A623]" />
               )}
               <span>{ctrl.toast.messageTR}</span>
             </div>
@@ -634,7 +634,7 @@ export default function App() {
               type="button"
               onClick={() => dispatch({ type: 'CLEAR_TOAST' })}
               aria-label="Bildirimi kapat"
-              className="text-frost-400 hover:text-frost-50"
+              className="text-[#64748B] hover:text-[#E2E8F0]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -642,104 +642,125 @@ export default function App() {
         </div>
       )}
 
-      {/* Ana Görev Kontrol Izgarası */}
-      <main className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-12">
-        {/* 3D İstasyon Sahnesi / Erişilebilir Liste (Normalde 8 sütun, Geniş Sahne modunda 12 sütun) */}
+      {/* Ana Taktiksel Komuta Izgarası */}
+      <main className="mx-auto grid max-w-[1480px] gap-4 p-4 lg:grid-cols-12">
+        {/* Merkez Simülatör (Normalde 8 sütun, Geniş Sahne modunda 12 sütun) */}
         <section
           aria-label="Aurora-26 İstasyon Sahnesi"
-          className={`space-y-2 ${wideScene ? 'lg:col-span-12' : 'lg:col-span-8'}`}
+          className={`space-y-3 ${wideScene ? 'lg:col-span-12' : 'lg:col-span-8'}`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold uppercase tracking-wider text-frost-200">
-                Aurora-26 İstasyon Görünümü
-              </span>
-              {demoRunning && (
-                <button
-                  type="button"
-                  onClick={() => setDemoRunning(false)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-aurora-emerald bg-aurora-emerald/15 px-3 py-0.5 text-sm font-semibold text-aurora-emerald hover:bg-aurora-emerald/25"
-                >
-                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                  Demo Oynatılıyor (Shift+P ile durdur)
-                </button>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleSound}
-                aria-pressed={!soundMuted}
-                className="inline-flex items-center gap-1 rounded-lg border border-space-700 bg-space-900 px-2.5 py-1 text-sm font-medium text-frost-200 transition hover:border-aurora-gold hover:text-frost-50"
-                title={soundMuted ? 'Ses efektlerini aç' : 'Ses efektlerini kapat'}
-              >
-                {soundMuted ? (
-                  <VolumeX className="h-4 w-4 text-frost-400" aria-hidden="true" />
-                ) : (
-                  <Volume2 className="h-4 w-4 text-aurora-emerald" aria-hidden="true" />
+          {/* Simülatör Üst Şeridi + Alt Sekmeler */}
+          <div className="tac-panel p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262B34] pb-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-[10px] tracking-widest text-[#64748B]">
+                  [SIM-02]
+                </span>
+                <span className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+                  [ STATION MODULE SIMULATOR // LIVE TACTICAL VIEW ]
+                </span>
+                {demoRunning && (
+                  <button
+                    type="button"
+                    onClick={() => setDemoRunning(false)}
+                    className="inline-flex items-center gap-1.5 border border-[#10B981] bg-[#10B981]/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#10B981] hover:bg-[#10B981]/25"
+                  >
+                    <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+                    AUTO-DEMO (SHIFT+P STOP)
+                  </button>
                 )}
-                <span>{soundMuted ? 'Sessiz' : 'Ses'}</span>
-              </button>
+              </div>
 
-              {viewMode === '3d' && !webglFallbackReason && (
+              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
                 <button
                   type="button"
-                  onClick={() => setWideScene((prev) => !prev)}
-                  aria-pressed={wideScene}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-sm font-medium transition ${
-                    wideScene
-                      ? 'border-aurora-gold bg-aurora-gold/20 text-aurora-gold'
-                      : 'border-space-700 bg-space-900 text-frost-200 hover:border-aurora-gold hover:text-frost-50'
-                  }`}
-                  title="3D oyun sahnesini genişlet / normale al"
+                  onClick={toggleSound}
+                  aria-pressed={!soundMuted}
+                  className="inline-flex items-center gap-1 border border-[#262B34] bg-[#0A0C0F] px-2.5 py-1 text-[#CBD5E1] transition hover:border-[#F5A623] hover:text-[#E2E8F0]"
+                  title={soundMuted ? 'Ses efektlerini aç' : 'Ses efektlerini kapat'}
                 >
-                  {wideScene ? (
-                    <Minimize2 className="h-4 w-4" aria-hidden="true" />
+                  {soundMuted ? (
+                    <VolumeX className="h-3.5 w-3.5 text-[#64748B]" aria-hidden="true" />
                   ) : (
-                    <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                    <Volume2 className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />
                   )}
-                  <span>{wideScene ? 'Normal' : 'Geniş Sahne'}</span>
+                  <span>{soundMuted ? 'SFX:OFF' : 'SFX:ON'}</span>
                 </button>
-              )}
 
-              <button
-                type="button"
-                onClick={() => setTutorialOpen(true)}
-                className="inline-flex items-center gap-1 rounded-lg border border-space-700 bg-space-900 px-2.5 py-1 text-sm font-medium text-frost-200 transition hover:border-aurora-gold hover:text-frost-50"
-                title="Kısa görev turunu aç"
-              >
-                <HelpCircle className="h-4 w-4 text-aurora-gold" aria-hidden="true" />
-                Görev Turu
-              </button>
+                {viewMode === '3d' && !webglFallbackReason && (
+                  <button
+                    type="button"
+                    onClick={() => setWideScene((prev) => !prev)}
+                    aria-pressed={wideScene}
+                    className={`inline-flex items-center gap-1 border px-2.5 py-1 transition ${
+                      wideScene
+                        ? 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]'
+                        : 'border-[#262B34] bg-[#0A0C0F] text-[#CBD5E1] hover:border-[#F5A623]'
+                    }`}
+                    title="3D oyun sahnesini genişlet / normale al"
+                  >
+                    {wideScene ? (
+                      <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>{wideScene ? 'STD' : 'WIDE'}</span>
+                  </button>
+                )}
 
-              <div className="inline-flex rounded-lg border border-space-700 bg-space-900 p-0.5 text-sm">
                 <button
                   type="button"
-                  onClick={() => setViewMode('3d')}
-                  disabled={Boolean(webglFallbackReason)}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
-                    viewMode === '3d' && !webglFallbackReason
-                      ? 'bg-aurora-gold text-space-950'
-                      : 'text-frost-200 hover:text-frost-50 disabled:opacity-40'
-                  }`}
+                  onClick={() => setTutorialOpen(true)}
+                  className="inline-flex items-center gap-1 border border-[#262B34] bg-[#0A0C0F] px-2.5 py-1 text-[#CBD5E1] transition hover:border-[#F5A623] hover:text-[#F5A623]"
+                  title="Kısa görev turunu aç"
                 >
-                  <Box className="h-4 w-4" aria-hidden="true" />
-                  3D Sahne
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewMode('list')}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
-                    viewMode === 'list' || Boolean(webglFallbackReason)
-                      ? 'bg-aurora-gold text-space-950'
-                      : 'text-frost-200 hover:text-frost-50'
-                  }`}
-                >
-                  <List className="h-4 w-4" aria-hidden="true" />
-                  Liste Modu
+                  <HelpCircle className="h-3.5 w-3.5 text-[#F5A623]" aria-hidden="true" />
+                  BRIEFING
                 </button>
               </div>
+            </div>
+
+            {/* Simülatör Alt Sekmeleri */}
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
+              <button
+                type="button"
+                onClick={() => setViewMode('3d')}
+                disabled={Boolean(webglFallbackReason)}
+                className={`inline-flex items-center gap-1.5 border px-3 py-1 font-bold tracking-wider transition ${
+                  viewMode === '3d' && !webglFallbackReason
+                    ? 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]'
+                    : 'border-[#262B34] bg-[#0A0C0F] text-[#94A3B8] hover:border-[#64748B] hover:text-[#E2E8F0] disabled:opacity-40'
+                }`}
+              >
+                <Box className="h-3.5 w-3.5" aria-hidden="true" />
+                [ 3D TACTICAL MAP ]
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setViewMode('orbital')}
+                className={`inline-flex items-center gap-1.5 border px-3 py-1 font-bold tracking-wider transition ${
+                  viewMode === 'orbital'
+                    ? 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]'
+                    : 'border-[#262B34] bg-[#0A0C0F] text-[#94A3B8] hover:border-[#64748B] hover:text-[#E2E8F0]'
+                }`}
+              >
+                <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                [ ORBITAL FLIGHT PATH ]
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center gap-1.5 border px-3 py-1 font-bold tracking-wider transition ${
+                  viewMode === 'list' || Boolean(webglFallbackReason)
+                    ? 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]'
+                    : 'border-[#262B34] bg-[#0A0C0F] text-[#94A3B8] hover:border-[#64748B] hover:text-[#E2E8F0]'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" aria-hidden="true" />
+                [ SYSTEM TELEMETRY ]
+              </button>
             </div>
           </div>
 
@@ -757,7 +778,7 @@ export default function App() {
               onWebGLFallback={(reason) =>
                 setWebglFallbackReason(`WebGL kullanılamıyor (${reason})`)
               }
-              className={wideScene ? 'h-[min(68dvh,600px)]' : 'h-[420px]'}
+              className={wideScene ? 'h-[min(68dvh,600px)]' : 'h-[440px]'}
               fallback={
                 <ModuleListFallback
                   modules={ctrl.sim.modules}
@@ -767,17 +788,98 @@ export default function App() {
                 />
               }
             />
+          ) : viewMode === 'orbital' ? (
+            <div className="tac-panel flex h-[440px] flex-col justify-between p-5 font-mono">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#262B34] pb-2 text-xs">
+                <span className="font-bold text-[#F5A623]">
+                  [ ORBITAL TRANSFER VECTOR // LEO 408 KM -&gt; EARTH RE-ENTRY ]
+                </span>
+                <span className="text-[#64748B]">
+                  TRANSIT: 120 MIN // TARGET: 25 DEC 06:00 UTC
+                </span>
+              </div>
+
+              <svg
+                viewBox="0 0 720 240"
+                className="my-2 h-60 w-full border border-[#262B34] bg-[#0A0C0F]"
+                role="img"
+                aria-label="Aurora-26 Dünya dönüş yörünge haritası"
+              >
+                {/* Technical grid */}
+                {[60, 120, 180].map((y) => (
+                  <line key={y} x1="0" y1={y} x2="720" y2={y} stroke="#262B34" strokeWidth="0.6" />
+                ))}
+                {[120, 240, 360, 480, 600].map((x) => (
+                  <line key={x} x1={x} y1="0" x2={x} y2="240" stroke="#262B34" strokeWidth="0.6" />
+                ))}
+
+                {/* Christmas-eve celestial star markers */}
+                <g stroke="#F5A623" strokeWidth="0.9" opacity="0.65">
+                  <line x1="360" y1="22" x2="360" y2="38" />
+                  <line x1="352" y1="30" x2="368" y2="30" />
+                  <circle cx="360" cy="30" r="3" fill="#F5A623" />
+                </g>
+                <text x="376" y="34" fill="#F5A623" fontSize="10" fontFamily="JetBrains Mono, monospace">
+                  POLARIS-25 // CHRISTMAS EVE REF
+                </text>
+
+                {/* Transfer orbit arc */}
+                <path
+                  d="M 90 170 Q 360 35 630 165"
+                  fill="none"
+                  stroke="#F5A623"
+                  strokeWidth="2"
+                  strokeDasharray="6 4"
+                />
+
+                {/* Aurora-26 station marker */}
+                <rect x="80" y="160" width="20" height="20" fill="#12151B" stroke="#0D9488" strokeWidth="2" />
+                <text x="48" y="202" fill="#E2E8F0" fontSize="11" fontFamily="JetBrains Mono, monospace">
+                  AURORA-26
+                </text>
+                <text x="48" y="216" fill="#64748B" fontSize="9" fontFamily="JetBrains Mono, monospace">
+                  ELAPSED: {ctrl.sim.mission.elapsed_min}m / 360m
+                </text>
+
+                {/* Earth arrival marker */}
+                <circle cx="630" cy="165" r="24" fill="#0D9488" fillOpacity="0.18" stroke="#10B981" strokeWidth="2" />
+                <circle cx="630" cy="165" r="10" fill="#10B981" fillOpacity="0.4" />
+                <text x="562" y="206" fill="#10B981" fontSize="11" fontFamily="JetBrains Mono, monospace">
+                  EARTH ARRIVAL
+                </text>
+                <text x="562" y="220" fill="#64748B" fontSize="9" fontFamily="JetBrains Mono, monospace">
+                  25 DEC 06:00 UTC
+                </text>
+              </svg>
+
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="border border-[#262B34] bg-[#0A0C0F] p-2.5">
+                  <span className="block text-[10px] text-[#64748B]">DEPARTURE DEADLINE</span>
+                  <strong className="text-[#F5A623]">04:00 UTC (360 MIN)</strong>
+                </div>
+                <div className="border border-[#262B34] bg-[#0A0C0F] p-2.5">
+                  <span className="block text-[10px] text-[#64748B]">RE-ENTRY CORRIDOR</span>
+                  <strong className="text-[#0D9488]">120 MIN NOMINAL</strong>
+                </div>
+                <div className="border border-[#262B34] bg-[#0A0C0F] p-2.5">
+                  <span className="block text-[10px] text-[#64748B]">CAPSULE STATUS</span>
+                  <strong className="text-[#10B981]">
+                    {ctrl.sim.mission.departed ? 'IN TRANSIT' : 'DOCKED // READY'}
+                  </strong>
+                </div>
+              </div>
+            </div>
           ) : (
             <ModuleListFallback
               modules={ctrl.sim.modules}
               selectedModuleId={ctrl.selectedModuleId}
               onModuleSelect={handleSelectModule}
-              fallbackReason={webglFallbackReason ?? 'Klavye & erişilebilir liste modu aktif'}
+              fallbackReason={webglFallbackReason ?? 'KEYBOARD & ACCESSIBLE MATRIX ACTIVE'}
             />
           )}
 
           {!wideScene && (
-            <div className="pt-2">
+            <div className="pt-1">
               <CommandDeck
                 state={ctrl.sim}
                 missionAnalysis={missionAnalysis}
@@ -837,31 +939,31 @@ export default function App() {
           </div>
         )}
 
-        {/* Sağ 4 Sütun: Kalkış Kontrolü + Sekmeli Teşhis / NOVA / Mürettebat / Günlük */}
+        {/* Sağ 4 Sütun: Launch Clearance Matrix + Sekmeli Teşhis / NOVA / Ekip / Günlük */}
         <aside className="space-y-4 lg:col-span-4">
           <LaunchChecklist
             state={ctrl.sim}
             onLaunch={() => dispatch({ type: 'LAUNCH' })}
           />
 
-          {/* Sekme Seçici */}
+          {/* Taktiksel Sekme Şeridi */}
           <div
             role="tablist"
             aria-label="Görev Bilgi Panelleri"
-            className="grid grid-cols-4 gap-1 rounded-xl border border-space-700 bg-space-900 p-1 text-sm"
+            className="grid grid-cols-4 border border-[#262B34] bg-[#12151B] font-mono text-xs"
           >
             {[
-              { id: 'module', label: 'Teşhis', icon: Activity },
+              { id: 'module', label: 'DIAG', icon: Activity },
               {
                 id: 'nova',
                 label: 'NOVA',
                 icon: Sparkles,
                 alert: Boolean(novaBriefing?.oxygenWarning),
               },
-              { id: 'crew', label: 'Ekip', icon: Users },
+              { id: 'crew', label: 'CREW', icon: Users },
               {
                 id: 'logs',
-                label: 'Günlük',
+                label: 'LOGS',
                 icon: Terminal,
               },
             ].map((tab) => {
@@ -874,17 +976,17 @@ export default function App() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveSideTab(tab.id)}
-                  className={`relative flex items-center justify-center gap-1 rounded-lg px-2 py-2 font-semibold transition ${
+                  className={`relative flex items-center justify-center gap-1 border-r border-[#262B34] px-2 py-2.5 font-bold tracking-wider transition last:border-r-0 ${
                     active
-                      ? 'bg-aurora-gold text-space-950'
-                      : 'text-frost-200 hover:bg-space-800 hover:text-frost-50'
+                      ? 'bg-[#F5A623] text-[#0A0C0F]'
+                      : 'text-[#94A3B8] hover:bg-[#181C24] hover:text-[#E2E8F0]'
                   }`}
                 >
-                  <TabIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <TabIcon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="truncate">{tab.label}</span>
                   {tab.alert && !active && (
                     <span
-                      className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-status-critical"
+                      className="absolute right-1.5 top-1.5 h-2 w-2 bg-[#EF4444]"
                       aria-label="Oksijen uyarısı"
                     />
                   )}
@@ -918,33 +1020,34 @@ export default function App() {
             {activeSideTab === 'logs' && (
               <section
                 aria-label="Görev Komut Kayıtları"
-                className="rounded-xl border border-space-700 bg-space-900 p-4"
+                className="tac-panel p-4"
               >
-                <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-frost-200">
-                  <Terminal className="h-4 w-4 text-aurora-emerald" aria-hidden="true" />
-                  Komut Günlüğü ({ctrl.sim.mission_logs.length})
-                </h2>
+                <div className="mb-2 border-b border-[#262B34] pb-2">
+                  <span className="block font-mono text-[10px] tracking-widest text-[#64748B]">
+                    [LOG-06] // MISSION DISPATCH STREAM
+                  </span>
+                  <h2 className="flex items-center gap-1.5 font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+                    <Terminal className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />
+                    COMMAND LOGS ({ctrl.sim.mission_logs.length})
+                  </h2>
+                </div>
                 {ctrl.sim.mission_logs.length === 0 ? (
-                  <p className="text-sm text-frost-400">
-                    Henüz komut uygulanmadı. Başlamak için SCOUT ile &ldquo;Güç hattını tara&rdquo;
-                    görevini deneyebilirsiniz.
+                  <p className="font-mono text-xs text-[#64748B]">
+                    // NO COMMANDS EXECUTED — SCOUT ile &ldquo;Güç hattını tara&rdquo; görevini başlatın.
                   </p>
                 ) : (
-                  <ul className="max-h-96 space-y-2 overflow-y-auto pr-1 text-sm">
+                  <ul className="max-h-96 divide-y divide-[#262B34] overflow-y-auto border border-[#262B34] bg-[#0A0C0F] font-mono text-xs">
                     {[...ctrl.sim.mission_logs].reverse().map((entry) => (
-                      <li
-                        key={entry.id}
-                        className="rounded-lg border border-space-800 bg-space-950/70 px-3 py-2"
-                      >
-                        <div className="flex items-center justify-between font-mono text-frost-400">
+                      <li key={entry.id} className="px-3 py-2">
+                        <div className="flex items-center justify-between text-[10px] text-[#64748B]">
                           <span>{entry.sim_clock_utc}</span>
                           <span>
-                            +{entry.deltas.duration_min}dk · {entry.deltas.energy}E ·{' '}
-                            {entry.deltas.oxygen}O₂
+                            +{entry.deltas.duration_min}m | {entry.deltas.energy}E |{' '}
+                            {entry.deltas.oxygen}O2
                           </span>
                         </div>
-                        <p className="mt-0.5 text-frost-50">
-                          <strong className="text-aurora-gold">{entry.bot_name}</strong>:{' '}
+                        <p className="mt-0.5 text-[#E2E8F0]">
+                          <strong className="text-[#F5A623]">{entry.bot_name}</strong> //{' '}
                           {entry.action_name}
                         </p>
                       </li>

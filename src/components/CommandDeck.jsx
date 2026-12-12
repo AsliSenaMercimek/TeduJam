@@ -1,19 +1,12 @@
 import {
-  Bot,
-  Battery,
-  Package,
   Play,
   FastForward,
   Plus,
   Trash2,
-  CheckCircle2,
-  Lock,
   AlertTriangle,
-  Clock,
-  Zap,
-  Wind,
   RotateCcw,
   Undo2,
+  Package,
 } from 'lucide-react';
 import {
   validateCommand,
@@ -21,17 +14,29 @@ import {
   getCurrentOxygenRate,
 } from '../engine/simulationEngine.js';
 
-const SKILL_LABELS_TR = {
-  electrical: 'Elektronik',
-  mechanical: 'Mekanik',
-  diagnostic: 'Teşhis',
-  calibration: 'Kalibrasyon',
+const SKILL_LABELS = {
+  electrical: 'ELECTRONICS',
+  mechanical: 'MECHANICAL',
+  diagnostic: 'DIAGNOSTIC',
+  calibration: 'CALIBRATION',
 };
 
 const MAX_BOT_BATTERY = {
   spark: 60,
   patch: 60,
   scout: 50,
+};
+
+const BOT_SHORTCUT = {
+  spark: '1',
+  patch: '2',
+  scout: '3',
+};
+
+const BOT_ROLE_SUB = {
+  spark: 'Electronics & Power',
+  patch: 'Mechanical & Life',
+  scout: 'Diagnostic & Calib',
 };
 
 export default function CommandDeck({
@@ -66,25 +71,25 @@ export default function CommandDeck({
   return (
     <section
       aria-label="Robot Komuta Güvertesi ve Plan Kuyruğu"
-      className="space-y-4 rounded-xl border border-space-700 bg-space-900 p-4"
+      className="tac-panel space-y-4 p-4"
     >
       {/* Kilitlenme (Unwinnable) veya Oksijen Uyarısı */}
       {missionAnalysis?.status === 'unwinnable' && (
         <div
           role="alert"
-          className="rounded-xl border border-status-critical bg-status-critical/15 p-4 text-frost-50"
+          className="border border-[#EF4444] bg-[#EF4444]/15 p-3.5 font-mono text-xs text-[#E2E8F0]"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <AlertTriangle
-                className="mt-0.5 h-5 w-5 shrink-0 text-status-critical"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]"
                 aria-hidden="true"
               />
               <div>
-                <h3 className="text-sm font-bold text-status-critical">
-                  Görev Kilitlendi — Güvenli Ayrılışa Ulaşılamıyor
+                <h3 className="font-bold tracking-wider text-[#EF4444]">
+                  [ MISSION LOCKOUT // LAUNCH UNREACHABLE ]
                 </h3>
-                <p className="mt-1 text-sm text-frost-50">
+                <p className="mt-1 font-sans text-sm text-[#E2E8F0]">
                   {missionAnalysis.reasonTR}
                 </p>
               </div>
@@ -94,19 +99,19 @@ export default function CommandDeck({
                 <button
                   type="button"
                   onClick={onUndo}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-frost-200/40 bg-space-900 px-3 py-1.5 text-xs font-semibold hover:bg-space-800"
+                  className="inline-flex items-center gap-1.5 border border-[#E2E8F0]/40 bg-[#0A0C0F] px-3 py-1.5 font-mono text-xs font-bold hover:border-[#F5A623]"
                 >
                   <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  Son Karara Dön
+                  [ UNDO ]
                 </button>
               )}
               <button
                 type="button"
                 onClick={onReset}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-status-critical px-3 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                className="inline-flex items-center gap-1.5 border border-[#EF4444] bg-[#EF4444] px-3 py-1.5 font-mono text-xs font-bold text-[#0A0C0F] hover:opacity-90"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                Reset Mission
+                [ RESET ]
               </button>
             </div>
           </div>
@@ -116,25 +121,29 @@ export default function CommandDeck({
       {missionAnalysis?.status === 'winnable' && missionAnalysis.oxygenWarning && (
         <div
           role="status"
-          className="flex items-center gap-2.5 rounded-lg border border-status-blocked/60 bg-status-blocked/15 px-3.5 py-2.5 text-sm text-frost-50"
+          className="flex items-center gap-2.5 border border-[#F5A623] bg-[#F5A623]/10 px-3.5 py-2 font-mono text-xs text-[#E2E8F0]"
         >
           <AlertTriangle
-            className="h-4 w-4 shrink-0 text-status-blocked"
+            className="h-4 w-4 shrink-0 text-[#F5A623]"
             aria-hidden="true"
           />
-          <span>{missionAnalysis.reasonTR}</span>
+          <span>[ O2 MARGIN CRITICAL ] {missionAnalysis.reasonTR}</span>
         </div>
       )}
 
-      {/* 1. Robot Seçimi */}
+      {/* 1. ACTIVE MICRO-BOTS [ 1 - 2 - 3 TO SELECT ] */}
       <div>
-        <div className="mb-2 flex items-center justify-between">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-frost-200">
-            <Bot className="h-4 w-4 text-aurora-gold" aria-hidden="true" />
-            1. Micro-Bot Seç
-          </h2>
-          <span className="text-xs text-frost-400">
-            Şarj edilemez · Yetenek eşleşmesi zorunlu
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#262B34] pb-2">
+          <div>
+            <span className="block font-mono text-[10px] tracking-widest text-[#64748B]">
+              [BOT-05] // UNIT DISPATCH
+            </span>
+            <h2 className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+              ACTIVE MICRO-BOTS [ 1 - 2 - 3 TO SELECT ]
+            </h2>
+          </div>
+          <span className="font-mono text-[11px] text-[#64748B]">
+            NO RECHARGE // SKILL LOCK ACTIVE
           </span>
         </div>
 
@@ -142,7 +151,8 @@ export default function CommandDeck({
           {state.bots.map((bot) => {
             const isSelected = selectedBotId === bot.id;
             const maxBat = MAX_BOT_BATTERY[bot.id] ?? 60;
-            const batPct = Math.max(0, Math.min(100, (bot.battery_units / maxBat) * 100));
+            const totalSegs = 10;
+            const filledSegs = Math.round((bot.battery_units / maxBat) * totalSegs);
             const hoveredCost =
               hoveredCommand?.bot_id === bot.id
                 ? state.repair_actions.find((a) => a.id === hoveredCommand.action_id)
@@ -155,39 +165,58 @@ export default function CommandDeck({
                 type="button"
                 aria-pressed={isSelected}
                 onClick={() => onSelectBot(bot.id)}
-                className={`rounded-xl border p-3 text-left transition ${
+                className={`border p-3 text-left font-mono transition ${
                   isSelected
-                    ? 'border-aurora-gold bg-space-800 ring-2 ring-aurora-gold/30'
-                    : 'border-space-700 bg-space-950/60 hover:border-frost-400/60'
+                    ? 'border-[#F5A623] bg-[#181C24]'
+                    : 'border-[#262B34] bg-[#0A0C0F] hover:border-[#64748B]'
                 }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-frost-50">{bot.name}</span>
-                  <span className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-frost-200">
-                    <Battery className="h-3.5 w-3.5 text-aurora-emerald" aria-hidden="true" />
-                    {bot.battery_units}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#E2E8F0]">
+                    <span className="text-[#F5A623]">[{BOT_SHORTCUT[bot.id]}]</span>{' '}
+                    {bot.name}
+                  </span>
+                  <span
+                    className={`border px-1.5 py-0.5 text-[10px] font-bold tracking-wider ${
+                      isSelected
+                        ? 'border-[#0D9488] bg-[#0D9488]/20 text-[#0D9488]'
+                        : 'border-[#262B34] text-[#64748B]'
+                    }`}
+                  >
+                    {isSelected ? 'PILOTING' : 'STANDBY'}
+                  </span>
+                </div>
+
+                <p className="mt-1 font-sans text-xs text-[#94A3B8]">
+                  {BOT_ROLE_SUB[bot.id]}
+                </p>
+
+                <div className="mt-2 flex items-center justify-between text-[11px]">
+                  <span className="text-[#64748B]">BATTERY:</span>
+                  <span className="font-bold text-[#E2E8F0]">
+                    {bot.battery_units}/{maxBat} U
                     {hoveredCost > 0 && (
-                      <span className="text-status-blocked">-{hoveredCost}</span>
+                      <span className="ml-1 text-[#F5A623]">(-{hoveredCost})</span>
                     )}
                   </span>
                 </div>
-                <div className="mt-1.5 flex flex-wrap gap-1">
-                  {bot.skills.map((skill) => (
+
+                {/* Segmented 10-bar tactical battery gauge */}
+                <div className="mt-1 grid grid-cols-10 gap-0.5" aria-hidden="true">
+                  {Array.from({ length: totalSegs }).map((_, idx) => (
                     <span
-                      key={skill}
-                      className="rounded bg-space-700/80 px-1.5 py-0.5 text-xs text-frost-200"
-                    >
-                      {SKILL_LABELS_TR[skill] ?? skill}
-                    </span>
+                      key={idx}
+                      className={`h-2 ${
+                        idx < filledSegs
+                          ? bot.battery_units <= 15
+                            ? 'bg-[#EF4444]'
+                            : isSelected
+                              ? 'bg-[#F5A623]'
+                              : 'bg-[#0D9488]'
+                          : 'bg-[#181C24] ring-1 ring-[#262B34]'
+                      }`}
+                    />
                   ))}
-                </div>
-                <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-space-900">
-                  <div
-                    className={`h-full transition-all duration-300 ${
-                      bot.battery_units <= 15 ? 'bg-status-critical' : 'bg-aurora-emerald'
-                    }`}
-                    style={{ width: `${batPct}%` }}
-                  />
                 </div>
               </button>
             );
@@ -195,39 +224,38 @@ export default function CommandDeck({
         </div>
       </div>
 
-      {/* 2. Yedek Parça Envanteri */}
-      <div className="flex flex-wrap items-center gap-2 rounded-lg border border-space-700/80 bg-space-950/60 px-3 py-2 text-xs">
-        <span className="inline-flex items-center gap-1 font-semibold text-frost-200">
-          <Package className="h-3.5 w-3.5 text-aurora-gold" aria-hidden="true" />
-          Stok:
+      {/* 2. Spare Parts Inventory Strip */}
+      <div className="flex flex-wrap items-center gap-2 border border-[#262B34] bg-[#0A0C0F] px-3 py-2 font-mono text-[11px]">
+        <span className="inline-flex items-center gap-1.5 font-bold text-[#F5A623]">
+          <Package className="h-3.5 w-3.5" aria-hidden="true" />
+          PARTS MANIFEST:
         </span>
         {state.inventory.map((part) => (
           <span
             key={part.id}
-            className={`rounded-md border px-2 py-0.5 ${
+            className={`border px-2 py-0.5 ${
               part.quantity > 0
-                ? 'border-space-700 bg-space-800 text-frost-200'
-                : 'border-space-800 bg-space-950 text-frost-400 line-through'
+                ? 'border-[#262B34] bg-[#12151B] text-[#E2E8F0]'
+                : 'border-[#262B34]/50 bg-[#0A0C0F] text-[#475569] line-through'
             }`}
           >
-            {part.name}: <strong className="font-mono">{part.quantity}</strong>
+            {part.name}: <strong>{part.quantity}</strong>
           </span>
         ))}
       </div>
 
-      {/* 3. Görev Kartları */}
+      {/* 3. TACTICAL REPAIR PROTOCOLS (9 ACTIONS) */}
       <div>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-frost-200">
-            2. Onarım Görevleri ({completed.length}/{state.repair_actions.length})
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#262B34] pb-2">
+          <h2 className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+            TACTICAL REPAIR PROTOCOLS ({completed.length}/{state.repair_actions.length} COMPLETED)
           </h2>
-          <span className="text-xs text-frost-400">
-            Aktif robot: <strong className="text-aurora-gold">{selectedBotId.toUpperCase()}</strong> ·
-            Geçersiz komuta tıklamak 0 kaynak harcar ve nedenini gösterir
+          <span className="font-mono text-[11px] text-[#64748B]">
+            ACTIVE UNIT: <strong className="text-[#F5A623]">{selectedBotId.toUpperCase()}</strong>
           </span>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="grid gap-2.5 md:grid-cols-2 lg:grid-cols-3">
           {state.repair_actions.map((action) => {
             const isDone = completed.includes(action.id);
             const validation = validateCommand(state, selectedBotId, action.id);
@@ -244,113 +272,104 @@ export default function CommandDeck({
                   )
                 }
                 onMouseLeave={() => onHoverCommand(null)}
-                className={`flex flex-col justify-between rounded-xl border p-3.5 transition ${
-                  isShaking ? 'animate-pulse border-status-critical ring-2 ring-status-critical/50' : ''
+                className={`flex flex-col justify-between border p-3 transition ${
+                  isShaking ? 'animate-pulse border-[#EF4444] ring-1 ring-[#EF4444]' : ''
                 } ${
                   isDone
-                    ? 'border-status-nominal/40 bg-status-nominal/10 opacity-80'
+                    ? 'border-[#10B981]/40 bg-[#10B981]/5 opacity-75'
                     : validation.ok
-                      ? 'border-space-700 bg-space-950/80 hover:border-aurora-gold/70'
-                      : 'border-space-800 bg-space-950/40'
+                      ? 'border-[#262B34] bg-[#0A0C0F] hover:border-[#F5A623]'
+                      : 'border-[#262B34]/70 bg-[#0A0C0F]/60'
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-frost-50">
+                    <div className="min-w-0">
+                      <span className="block font-mono text-[10px] tracking-wider text-[#64748B]">
+                        {action.module_id.toUpperCase()} // {SKILL_LABELS[action.required_skill] ?? action.required_skill}
+                      </span>
+                      <h3 className="mt-0.5 text-sm font-bold text-[#E2E8F0]">
                         {action.name}
                       </h3>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-frost-400">
-                        <span>{getModuleName(action.module_id)}</span>
-                        <span>·</span>
-                        <span className="text-frost-200">
-                          {SKILL_LABELS_TR[action.required_skill] ?? action.required_skill}
-                        </span>
-                        {action.id === 'comms_fix' && (
-                          <span className="rounded bg-status-degraded/20 px-1.5 py-0.2 text-[11px] font-semibold text-status-degraded">
-                            Opsiyonel
-                          </span>
-                        )}
-                        {action.exclusive_with?.length > 0 && (
-                          <span className="rounded bg-aurora-gold/15 px-1.5 py-0.2 text-[11px] font-semibold text-aurora-gold">
-                            Alternatifli
-                          </span>
-                        )}
-                      </div>
                     </div>
 
                     {isDone ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-status-nominal/20 px-2 py-0.5 text-xs font-bold text-status-nominal">
-                        <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Tamamlandı
+                      <span className="shrink-0 border border-[#10B981] bg-[#10B981]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#10B981]">
+                        [ DONE ]
                       </span>
-                    ) : !validation.ok ? (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-space-800 px-2 py-0.5 text-xs font-medium text-frost-400">
-                        <Lock className="h-3 w-3" aria-hidden="true" />
-                        Kilitli
+                    ) : validation.ok ? (
+                      <span className="shrink-0 border border-[#0D9488] bg-[#0D9488]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0D9488]">
+                        [ RDY ]
                       </span>
-                    ) : null}
+                    ) : (
+                      <span className="shrink-0 border border-[#262B34] px-1.5 py-0.5 font-mono text-[10px] text-[#64748B]">
+                        [ LOCK ]
+                      </span>
+                    )}
                   </div>
 
-                  {/* Maliyet Rozetleri */}
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2 font-mono text-xs text-frost-200">
-                    <span className="inline-flex items-center gap-1 rounded bg-space-800 px-1.5 py-0.5">
-                      <Clock className="h-3 w-3 text-aurora-gold" aria-hidden="true" />
-                      {action.duration_min}dk
+                  {/* Cost Strip */}
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[#CBD5E1]">
+                    <span className="border border-[#262B34] bg-[#12151B] px-1.5 py-0.5">
+                      {action.duration_min}m
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-space-800 px-1.5 py-0.5">
-                      <Zap className="h-3 w-3 text-aurora-gold" aria-hidden="true" />
+                    <span className="border border-[#262B34] bg-[#12151B] px-1.5 py-0.5 text-[#F5A623]">
                       -{action.energy_cost}E
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-space-800 px-1.5 py-0.5">
-                      <Wind className="h-3 w-3 text-aurora-emerald" aria-hidden="true" />
-                      -{oxyCost}O₂
+                    <span className="border border-[#262B34] bg-[#12151B] px-1.5 py-0.5 text-[#0D9488]">
+                      -{action.battery_cost}B
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-space-800 px-1.5 py-0.5">
-                      <Battery className="h-3 w-3 text-aurora-emerald" aria-hidden="true" />
-                      -{action.battery_cost}P
+                    <span className="border border-[#262B34] bg-[#12151B] px-1.5 py-0.5 text-[#94A3B8]">
+                      -{oxyCost}O2
                     </span>
-                    {partEntries.map(([partId]) => (
-                      <span
-                        key={partId}
-                        className="rounded bg-space-800 px-1.5 py-0.5 font-sans text-frost-200"
-                      >
-                        1× {getPartName(partId)}
+                    {action.id === 'comms_fix' && (
+                      <span className="border border-[#F5A623]/50 px-1.5 py-0.5 text-[10px] text-[#F5A623]">
+                        OPT
                       </span>
-                    ))}
+                    )}
+                    {action.exclusive_with?.length > 0 && (
+                      <span className="border border-[#F5A623]/50 px-1.5 py-0.5 text-[10px] text-[#F5A623]">
+                        ALT
+                      </span>
+                    )}
                   </div>
 
-                  {/* Kilit Nedeni */}
+                  {partEntries.length > 0 && (
+                    <p className="mt-1.5 font-mono text-[10px] text-[#64748B]">
+                      REQ PART: {partEntries.map(([pId]) => getPartName(pId)).join(', ')} ·{' '}
+                      {getModuleName(action.module_id)}
+                    </p>
+                  )}
+
                   {!isDone && !validation.ok && (
-                    <p className="mt-2 text-xs text-status-blocked">
+                    <p className="mt-1.5 font-sans text-xs text-[#F5A623]">
                       {validation.messageTR}
                     </p>
                   )}
                 </div>
 
-                {/* Aksiyon Butonları */}
                 {!isDone && (
-                  <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-3 flex items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => onExecuteSingle(selectedBotId, action.id)}
-                      className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                      className={`inline-flex flex-1 items-center justify-center gap-1 border px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-wider transition ${
                         validation.ok
-                          ? 'bg-aurora-emerald text-space-950 hover:opacity-90'
-                          : 'border border-space-700 bg-space-800/80 text-frost-200 hover:border-status-critical/60'
+                          ? 'border-[#10B981] bg-[#10B981]/15 text-[#10B981] hover:bg-[#10B981] hover:text-[#0A0C0F]'
+                          : 'border-[#262B34] bg-[#12151B] text-[#94A3B8] hover:border-[#EF4444] hover:text-[#EF4444]'
                       }`}
                     >
-                      <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                      Uygula
+                      <Play className="h-3 w-3" aria-hidden="true" />
+                      EXEC
                     </button>
                     <button
                       type="button"
                       onClick={() => onAddToQueue(selectedBotId, action.id)}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-space-700 bg-space-800 px-2.5 py-1.5 text-xs font-medium text-frost-200 transition hover:border-aurora-gold/60 hover:text-frost-50"
+                      className="inline-flex items-center justify-center gap-1 border border-[#262B34] bg-[#12151B] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[#CBD5E1] transition hover:border-[#F5A623] hover:text-[#F5A623]"
                       title="Plan kuyruğuna ekle"
                     >
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Kuyruğa Ekle
+                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      QUEUE
                     </button>
                   </div>
                 )}
@@ -360,71 +379,69 @@ export default function CommandDeck({
         </div>
       </div>
 
-      {/* 4. Plan Kuyruğu ve Canlı Önizleme */}
-      <div className="rounded-xl border border-space-700 bg-space-950/70 p-3.5">
+      {/* 4. Plan Queue & Live Preview */}
+      <div className="border border-[#262B34] bg-[#0A0C0F] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-frost-50">
-            Plan Kuyruğu ({queue.length} adım)
+          <h3 className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+            [ EXECUTION QUEUE // {queue.length} STEPS ]
           </h3>
           {queue.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
               <button
                 type="button"
                 onClick={onExecuteNextInQueue}
-                className="inline-flex items-center gap-1 rounded-lg bg-aurora-gold px-3 py-1.5 text-xs font-bold text-space-950 hover:opacity-90"
+                className="inline-flex items-center gap-1 border border-[#F5A623] bg-[#F5A623]/15 px-2.5 py-1 font-bold text-[#F5A623] hover:bg-[#F5A623] hover:text-[#0A0C0F]"
               >
-                <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                Sıradakini Uygula
+                <Play className="h-3 w-3" aria-hidden="true" />
+                STEP NEXT
               </button>
               <button
                 type="button"
                 onClick={onExecuteAllQueue}
-                className="inline-flex items-center gap-1 rounded-lg bg-aurora-emerald px-3 py-1.5 text-xs font-bold text-space-950 hover:opacity-90"
+                className="inline-flex items-center gap-1 border border-[#10B981] bg-[#10B981]/15 px-2.5 py-1 font-bold text-[#10B981] hover:bg-[#10B981] hover:text-[#0A0C0F]"
               >
-                <FastForward className="h-3.5 w-3.5" aria-hidden="true" />
-                Tüm Planı Çalıştır
+                <FastForward className="h-3 w-3" aria-hidden="true" />
+                RUN ALL
               </button>
               <button
                 type="button"
                 onClick={onClearQueue}
-                className="inline-flex items-center gap-1 rounded-lg border border-space-700 bg-space-800 px-2.5 py-1.5 text-xs text-frost-200 hover:border-status-critical/60"
+                className="inline-flex items-center gap-1 border border-[#262B34] bg-[#12151B] px-2 py-1 text-[#94A3B8] hover:border-[#EF4444] hover:text-[#EF4444]"
               >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Temizle
+                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                CLR
               </button>
             </div>
           )}
         </div>
 
         {queue.length === 0 ? (
-          <p className="mt-2 text-xs text-frost-400">
-            Henüz kuyrukta görev yok. Görev kartlarından &ldquo;Kuyruğa Ekle&rdquo; diyerek
-            çok adımlı planı önceden simüle edebilirsiniz.
+          <p className="mt-2 font-mono text-xs text-[#64748B]">
+            // QUEUE EMPTY — Görev kartlarından [ + QUEUE ] veya NOVA panelinden adım ekleyerek çok adımlı planı önceden simüle edin.
           </p>
         ) : (
-          <div className="mt-3 space-y-2">
+          <div className="mt-2.5 space-y-2">
             {queuePreview && (
               <div
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
+                className={`flex flex-wrap items-center justify-between gap-2 border px-3 py-2 font-mono text-xs ${
                   queuePreview.ok
-                    ? 'border-status-nominal/40 bg-status-nominal/10 text-frost-50'
-                    : 'border-status-critical/50 bg-status-critical/15 text-frost-50'
+                    ? 'border-[#10B981]/60 bg-[#10B981]/10 text-[#E2E8F0]'
+                    : 'border-[#EF4444] bg-[#EF4444]/15 text-[#E2E8F0]'
                 }`}
               >
-                <span className="font-medium">
+                <span>
                   {queuePreview.ok
-                    ? 'Plan geçerli:'
-                    : `Adım #${queuePreview.firstErrorIndex + 1} geçersiz: ${queuePreview.firstError?.messageTR}`}
+                    ? '[ PLAN VALID ]'
+                    : `[ STEP #${queuePreview.firstErrorIndex + 1} FAULT ] ${queuePreview.firstError?.messageTR}`}
                 </span>
-                <span className="font-mono">
-                  +{queuePreview.totalDeltas.duration_min} dk ·{' '}
-                  {queuePreview.totalDeltas.energy}E ·{' '}
-                  {queuePreview.totalDeltas.oxygen}O₂
+                <span>
+                  +{queuePreview.totalDeltas.duration_min}m | {queuePreview.totalDeltas.energy}E |{' '}
+                  {queuePreview.totalDeltas.oxygen}O2
                 </span>
               </div>
             )}
 
-            <ol className="space-y-1.5">
+            <ol className="divide-y divide-[#262B34] border border-[#262B34]">
               {queue.map((cmd, idx) => {
                 const step = queuePreview?.steps[idx];
                 const act = state.repair_actions.find((a) => a.id === cmd.action_id);
@@ -433,18 +450,16 @@ export default function CommandDeck({
                 return (
                   <li
                     key={`${cmd.bot_id}-${cmd.action_id}-${idx}`}
-                    className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
-                      isInvalidStep
-                        ? 'border-status-critical/60 bg-status-critical/10'
-                        : 'border-space-800 bg-space-900'
+                    className={`flex items-center justify-between gap-2 px-3 py-2 font-mono text-xs ${
+                      isInvalidStep ? 'bg-[#EF4444]/10' : 'bg-[#12151B]'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-frost-400">#{idx + 1}</span>
-                      <span className="rounded bg-space-800 px-1.5 py-0.5 font-mono font-semibold text-aurora-gold">
+                      <span className="text-[#64748B]">0{idx + 1}</span>
+                      <span className="border border-[#F5A623]/50 px-1.5 py-0.5 font-bold text-[#F5A623]">
                         {cmd.bot_id.toUpperCase()}
                       </span>
-                      <span className="font-medium text-frost-50">
+                      <span className="font-sans text-xs font-medium text-[#E2E8F0]">
                         {act?.name ?? cmd.action_id}
                       </span>
                     </div>
@@ -452,7 +467,7 @@ export default function CommandDeck({
                       type="button"
                       onClick={() => onRemoveFromQueue(idx)}
                       aria-label={`Adım ${idx + 1} kaldır`}
-                      className="text-frost-400 hover:text-status-critical"
+                      className="text-[#64748B] hover:text-[#EF4444]"
                     >
                       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>

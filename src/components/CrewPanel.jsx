@@ -1,31 +1,29 @@
 import React from 'react';
-import { Radio, ShieldCheck, Sparkles, Users } from 'lucide-react';
+import { Radio } from 'lucide-react';
 
 const REQUIRED_MODULE_IDS = ['power', 'life', 'attitude', 'dock'];
 
-const ROLE_TR = {
-  Commander: 'Görev Komutanı',
-  'Systems Engineer': 'Sistem Mühendisi',
-  'Flight Engineer': 'Uçuş Mühendisi',
-  'Research Specialist': 'Araştırma Uzmanı',
+const ROLE_CODE = {
+  Commander: 'CDR',
+  'Systems Engineer': 'SYS-ENG',
+  'Flight Engineer': 'FLT-ENG',
+  'Research Specialist': 'RES-SPC',
 };
 
-/**
- * Parazitli (bozuk sinyal) görünümü için metnin okunaklı ama kesintili sürümünü üretir.
- */
 function glitchFamilyMessage(text, seed = 0) {
   return text
     .split(' ')
     .map((word, idx) =>
-      (idx + seed) % 2 === 1 ? '▓'.repeat(Math.min(word.length, 6)) : word
+      (idx + seed) % 2 === 1 ? '█'.repeat(Math.min(word.length, 6)) : word
     )
     .join(' ');
 }
 
+const WAVE_BARS = [24, 52, 38, 76, 44, 90, 62, 34, 80, 48, 66, 30, 72, 40, 56, 28, 64, 42, 82, 36];
+
 /**
- * 4 astronot ve Noel aile mesajları paneli.
- * Kritik modüller nominal oldukça aile mesajları parazitli sinyalden
- * net altın Noel kartlarına dönüşür.
+ * 4 astronot ve derin-uzay Noel aile mesajları paneli.
+ * Kritik modüller nominal oldukça parazitli sinyal net altın bağlantıya dönüşür.
  */
 export default function CrewPanel({ state }) {
   const crew = state?.crew ?? [];
@@ -37,103 +35,108 @@ export default function CrewPanel({ state }) {
   ).length;
   const commsNominal =
     modules.find((m) => m.id === 'comms')?.status === 'nominal';
+  const commsReading = modules.find((m) => m.id === 'comms')?.reading ?? 45;
 
-  // Kaç mesajın tamamen netleştiği: her kritik onarım 1 aile mesajını netleştirir
-  // (comms onarılırsa veya kapsül ayrılırsa hepsi netleşir)
   const unlockedCount = departed || commsNominal ? crew.length : repairedCount;
+  const signalPct = departed || commsNominal ? 98 : Math.min(95, commsReading + repairedCount * 10);
 
   return (
     <section
       aria-label="Mürettebat ve Noel Aile Mesajları"
-      className="rounded-xl border border-space-700 bg-space-900 p-4 text-frost-50"
+      className="tac-panel p-4 text-[#E2E8F0]"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-space-700/80 pb-3">
-        <div className="flex items-center gap-2">
-          <Users className="h-5 w-5 text-aurora-gold" aria-hidden="true" />
-          <div>
-            <h2 className="text-base font-bold text-frost-50">
-              Mürettebat ({crew.length} Astronot)
-            </h2>
-            <p className="text-sm text-frost-400">
-              Aile mesajı netliği: {unlockedCount}/{crew.length}
-            </p>
-          </div>
+      <div className="flex items-center justify-between gap-2 border-b border-[#262B34] pb-2.5">
+        <div>
+          <span className="block font-mono text-[10px] tracking-widest text-[#64748B]">
+            [COM-04] // CREW AUDIO // DEEP-SPACE LINK
+          </span>
+          <h2 className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+            MÜRETTEBAT TRANSMİSYONLARI ({unlockedCount}/{crew.length} NET)
+          </h2>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-status-nominal/50 bg-status-nominal/15 px-2.5 py-0.5 text-sm font-semibold text-status-nominal">
-          <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-          Tümü Güvende
+        <span className="inline-flex items-center gap-1.5 border border-[#0D9488]/60 bg-[#0D9488]/15 px-2 py-0.5 font-mono text-[11px] font-bold text-[#0D9488]">
+          <Radio className="h-3.5 w-3.5" aria-hidden="true" />
+          SIG {signalPct}%
         </span>
       </div>
 
-      <p className="mt-2.5 text-sm text-frost-200">
-        {unlockedCount === crew.length
-          ? '✨ Tüm aile mesajları netleşti! Noel sabahı buluşma zamanı.'
-          : 'Kritik modüller onarıldıkça Dünya’dan gelen Noel aile mesajları parazitten kurtulur.'}
-      </p>
+      {/* Audio Wave Visualizer */}
+      <div
+        className="mt-3 flex h-10 items-end justify-between gap-1 border border-[#262B34] bg-[#0A0C0F] px-3 py-1.5"
+        aria-hidden="true"
+      >
+        {WAVE_BARS.map((h, i) => {
+          const activeColor =
+            unlockedCount === crew.length
+              ? '#10B981'
+              : i % 3 === 0
+                ? '#F5A623'
+                : '#0D9488';
+          return (
+            <span
+              key={i}
+              className="w-full transition-all duration-300"
+              style={{
+                height: `${Math.max(18, Math.round((h * signalPct) / 100))}%`,
+                backgroundColor: activeColor,
+                opacity: 0.78,
+              }}
+            />
+          );
+        })}
+      </div>
 
-      <ul className="mt-3 space-y-2.5">
+      <div className="mt-3 divide-y divide-[#262B34] border border-[#262B34] bg-[#0A0C0F]/80">
         {crew.map((member, index) => {
-          const isClear = index < unlockedCount;
-          const roleLabel = ROLE_TR[member.role] ?? member.role;
+          const isUnlocked = index < unlockedCount;
           const isSafe = member.status === 'safe';
+          const interference = Math.max(12, 48 - repairedCount * 9 + index * 5);
 
           return (
-            <li
-              key={member.id}
-              className={`rounded-lg border p-3 transition-colors ${
-                isClear
-                  ? 'border-aurora-gold/70 bg-gradient-to-br from-aurora-gold/15 via-space-800 to-space-900'
-                  : 'border-space-700 bg-space-950/75'
-              }`}
-            >
+            <article key={member.id} className="px-3 py-2.5 font-mono text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-bold text-frost-50">
-                    {member.name}
-                  </h3>
-                  <p className="text-sm text-frost-400">{roleLabel}</p>
-                </div>
+                <span className="font-bold text-[#E2E8F0]">
+                  CREW 0{index + 1} ({member.name.toUpperCase()})
+                  <span className="ml-1.5 text-[10px] font-normal text-[#64748B]">
+                    [{ROLE_CODE[member.role] ?? member.role}]
+                  </span>
+                </span>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${
-                    isSafe
-                      ? 'bg-status-nominal/20 text-status-nominal'
-                      : 'bg-status-critical/20 text-status-critical'
+                  className={`text-[11px] font-bold ${
+                    isSafe ? 'text-[#10B981]' : 'text-[#EF4444]'
                   }`}
                 >
-                  {isSafe ? '✓ Güvende' : '⛔ Risk'}
+                  {isSafe ? '[ SAFE ]' : '[ ALERT ]'}
                 </span>
               </div>
 
-              {isClear ? (
-                <div className="mt-2 flex items-start gap-2 rounded-md border border-aurora-gold/40 bg-space-950/70 px-3 py-2">
-                  <Sparkles
-                    className="mt-0.5 h-4 w-4 shrink-0 text-aurora-gold"
-                    aria-hidden="true"
-                  />
-                  <p className="text-sm italic text-amber-100">
-                    &ldquo;{member.family_message}&rdquo;
-                  </p>
-                </div>
-              ) : (
-                <div className="mt-2 flex items-start gap-2 rounded-md border border-dashed border-space-700 bg-space-950/90 px-3 py-2">
-                  <Radio
-                    className="mt-0.5 h-4 w-4 shrink-0 text-frost-400"
-                    aria-hidden="true"
-                  />
-                  <div className="text-sm">
-                    <span className="block font-mono text-frost-400">
-                      [PARAZİTLİ SİNYAL] {glitchFamilyMessage(member.family_message, index)}
-                    </span>
-                    <span className="mt-0.5 block text-frost-400">
-                      Netleştirmek için kritik modül onarımına devam edin.
-                    </span>
-                  </div>
-                </div>
-              )}
-            </li>
+              <p
+                className={`mt-1.5 leading-relaxed ${
+                  isUnlocked ? 'text-[#F5A623]' : 'text-[#64748B]'
+                }`}
+              >
+                &ldquo;
+                {isUnlocked
+                  ? member.family_message
+                  : glitchFamilyMessage(member.family_message, index)}
+                &rdquo;
+              </p>
+
+              <div className="mt-1 text-[10px] tracking-wider">
+                {isUnlocked ? (
+                  <span className="text-[#10B981]">
+                    // SIGNAL: CLEAR (NOEL BAĞLANTISI AKTİF)
+                  </span>
+                ) : (
+                  <span className="text-[#64748B]">
+                    // STATIC INTERFERENCE {interference}% (MODÜL ONARIMI BEKLİYOR)
+                  </span>
+                )}
+              </div>
+            </article>
           );
         })}
-      </ul>
+      </div>
     </section>
   );
 }

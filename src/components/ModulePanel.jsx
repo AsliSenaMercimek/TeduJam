@@ -1,82 +1,61 @@
 import React, { useMemo } from 'react';
-import {
-  Activity,
-  AlertOctagon,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Lock,
-} from 'lucide-react';
+import { Activity, Clock } from 'lucide-react';
 
 const STATUS_META = {
   critical: {
-    label: 'KRİTİK',
-    icon: AlertOctagon,
-    symbol: '⛔',
-    badgeClass:
-      'border-status-critical bg-status-critical/20 text-frost-50',
-    barClass: 'bg-status-critical',
-    stroke: '#ff3b4e',
+    code: '[CRIT]',
+    label: 'CRITICAL',
+    badgeClass: 'border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]',
+    barClass: 'bg-[#EF4444]',
+    stroke: '#EF4444',
   },
   blocked: {
-    label: 'KİLİTLİ',
-    icon: Lock,
-    symbol: '🔒',
-    badgeClass:
-      'border-status-blocked bg-status-blocked/20 text-frost-50',
-    barClass: 'bg-status-blocked',
-    stroke: '#f97316',
+    code: '[LOCK]',
+    label: 'BLOCKED',
+    badgeClass: 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]',
+    barClass: 'bg-[#F5A623]',
+    stroke: '#F5A623',
   },
   degraded: {
-    label: 'ZAYIF',
-    icon: AlertTriangle,
-    symbol: '⚠️',
-    badgeClass:
-      'border-status-degraded bg-status-degraded/20 text-frost-50',
-    barClass: 'bg-status-degraded',
-    stroke: '#eab308',
+    code: '[DEGR]',
+    label: 'DEGRADED',
+    badgeClass: 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]',
+    barClass: 'bg-[#F5A623]',
+    stroke: '#F5A623',
   },
   nominal: {
-    label: 'NOMİNAL',
-    icon: CheckCircle2,
-    symbol: '✓',
-    badgeClass:
-      'border-status-nominal bg-status-nominal/20 text-frost-50',
-    barClass: 'bg-status-nominal',
-    stroke: '#10b981',
+    code: '[NOM]',
+    label: 'NOMINAL',
+    badgeClass: 'border-[#10B981] bg-[#10B981]/15 text-[#10B981]',
+    barClass: 'bg-[#10B981]',
+    stroke: '#10B981',
   },
 };
 
 const METRIC_LABELS_TR = {
-  bus_voltage: 'Hat Voltajı',
-  co2_index: 'CO₂ İndeksi',
-  alignment_error: 'Hizalama Hatası',
-  release_ready: 'Ayrılış Kilidi',
-  signal_quality: 'Sinyal Kalitesi',
-  temperature: 'Kabin Sıcaklığı',
+  bus_voltage: 'BUS VOLTAGE',
+  co2_index: 'CO2 INDEX',
+  alignment_error: 'ALIGN DRIFT',
+  release_ready: 'DOCK LOCK',
+  signal_quality: 'SIGNAL LINK',
+  temperature: 'CABIN TEMP',
 };
 
 function formatReading(value, unit) {
   if (unit === 'boolean_01') {
-    return value === 1 ? '1 (Açık / Hazır)' : '0 (Kilitli)';
+    return Number(value) === 1 ? 'OPEN (1)' : 'LOCKED (0)';
   }
-  if (unit === 'percent') return `%${value}`;
-  if (unit === 'C') return `${value} °C`;
   return `${value} ${unit}`;
 }
 
-function formatShortUTC(iso) {
-  if (!iso || typeof iso !== 'string') return '--:--';
-  return iso.slice(11, 16);
+function formatClockUTC(isoString) {
+  if (!isoString || typeof isoString !== 'string') return '--:--';
+  return isoString.slice(11, 16);
 }
 
-/**
- * Seçili modülün durum özeti, 6 noktalı SVG sensör grafiği (21:35–22:00 UTC)
- * ve kronolojik event_logs zaman çizelgesi.
- */
 export default function ModulePanel({
   state,
-  selectedModuleId = 'power',
+  selectedModuleId,
   onSelectModule,
 }) {
   const modules = state?.modules ?? [];
@@ -97,19 +76,15 @@ export default function ModulePanel({
     );
   }, [state?.event_logs]);
 
-  if (!selectedModule) {
-    return null;
-  }
+  if (!selectedModule) return null;
 
   const meta = STATUS_META[selectedModule.status] ?? STATUS_META.nominal;
-  const StatusIcon = meta.icon;
   const metricLabel =
     METRIC_LABELS_TR[selectedModule.metric] ?? selectedModule.metric;
 
-  // SVG Grafik koordinat hesabı (harici kütüphane olmadan saf SVG)
   const chartW = 320;
-  const chartH = 140;
-  const pad = { top: 18, right: 18, bottom: 28, left: 38 };
+  const chartH = 136;
+  const pad = { top: 16, right: 16, bottom: 26, left: 36 };
   const plotW = chartW - pad.left - pad.right;
   const plotH = chartH - pad.top - pad.bottom;
 
@@ -136,55 +111,47 @@ export default function ModulePanel({
     return pad.top + plotH - ratio * plotH;
   };
 
-  const pointsStr = moduleTelemetry
+  const polylinePoints = moduleTelemetry
     .map((p, idx) => `${getX(idx).toFixed(1)},${getY(Number(p.value)).toFixed(1)}`)
     .join(' ');
-  const areaStr =
-    moduleTelemetry.length > 0
-      ? `${getX(0).toFixed(1)},${(pad.top + plotH).toFixed(1)} ${pointsStr} ${getX(
-          moduleTelemetry.length - 1
-        ).toFixed(1)},${(pad.top + plotH).toFixed(1)}`
-      : '';
   const nominalY = getY(nominalVal);
-
   const earliestLogId = sortedLogs[0]?.id;
 
   return (
     <section
-      aria-label={`Modül Teşhis Paneli: ${selectedModule.name}`}
-      className="rounded-xl border border-space-700 bg-space-900 p-4 text-frost-50"
+      aria-label="Modül Teşhis ve Sensör Paneli"
+      className="tac-panel p-4 text-[#E2E8F0]"
     >
-      {/* Başlık ve Durum Rozeti (salt renge bağlı kalmaz: ikon + metin) */}
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-space-700/80 pb-3">
+      {/* Başlık */}
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#262B34] pb-2.5">
         <div>
-          <p className="flex items-center gap-1.5 text-sm font-semibold uppercase tracking-wider text-frost-400">
-            <Activity className="h-4 w-4 text-aurora-emerald" aria-hidden="true" />
-            Modül Teşhis &amp; Telemetri
-          </p>
-          <h2 className="mt-1 text-lg font-bold text-frost-50">
+          <span className="flex items-center gap-1.5 font-mono text-[10px] tracking-widest text-[#64748B]">
+            <Activity className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />
+            [DIA-04] // SYS-{selectedModule.id.toUpperCase()} TELEMETRY
+          </span>
+          <h2 className="mt-0.5 font-display text-base font-bold text-[#E2E8F0]">
             {selectedModule.name}
           </h2>
         </div>
 
         <span
-          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold ${meta.badgeClass}`}
+          className={`border px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider ${meta.badgeClass}`}
         >
-          <StatusIcon className="h-4 w-4" aria-hidden="true" />
-          <span>{meta.label}</span>
+          {meta.code} {meta.label}
         </span>
       </div>
 
-      {/* Sağlık çubuğu + Mevcut / Hedef sensör ölçümü */}
-      <div className="mt-3 space-y-2.5">
+      {/* Sağlık + Mevcut / Hedef */}
+      <div className="mt-3 space-y-2.5 font-mono">
         <div>
-          <div className="mb-1 flex items-center justify-between text-sm">
-            <span className="text-frost-200">Modül Sağlığı</span>
-            <span className="font-mono font-bold text-frost-50">
-              %{selectedModule.health_percent}
+          <div className="mb-1 flex items-center justify-between text-xs">
+            <span className="text-[#64748B]">INTEGRITY</span>
+            <span className="font-bold text-[#E2E8F0]">
+              {selectedModule.health_percent}%
             </span>
           </div>
           <div
-            className="h-2.5 w-full overflow-hidden rounded-full bg-space-800"
+            className="h-1.5 w-full bg-[#0A0C0F] ring-1 ring-[#262B34]"
             role="progressbar"
             aria-valuenow={selectedModule.health_percent}
             aria-valuemin={0}
@@ -192,209 +159,166 @@ export default function ModulePanel({
             aria-label={`${selectedModule.name} sağlık yüzdesi`}
           >
             <div
-              className={`h-full rounded-full transition-all duration-300 ${meta.barClass}`}
+              className={`h-full transition-all duration-300 ${meta.barClass}`}
               style={{ width: `${selectedModule.health_percent}%` }}
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 text-sm">
-          <div className="rounded-lg border border-space-700/80 bg-space-950/70 px-3 py-2">
-            <span className="block text-frost-400">Güncel ({metricLabel})</span>
-            <strong className="font-mono text-base text-frost-50">
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="border border-[#262B34] bg-[#0A0C0F] px-2.5 py-2">
+            <span className="block text-[10px] text-[#64748B]">
+              CURRENT ({metricLabel})
+            </span>
+            <strong className="text-sm text-[#E2E8F0]">
               {formatReading(selectedModule.reading, selectedModule.unit)}
             </strong>
           </div>
-          <div className="rounded-lg border border-space-700/80 bg-space-950/70 px-3 py-2">
-            <span className="block text-frost-400">Nominal Hedef</span>
-            <strong className="font-mono text-base text-status-nominal">
+          <div className="border border-[#262B34] bg-[#0A0C0F] px-2.5 py-2">
+            <span className="block text-[10px] text-[#64748B]">NOMINAL TARGET</span>
+            <strong className="text-sm text-[#10B981]">
               {formatReading(selectedModule.nominal_reading, selectedModule.unit)}
             </strong>
           </div>
         </div>
       </div>
 
-      {/* 6 Noktalı SVG Sensör Grafiği (21:35 - 22:00 UTC) */}
-      <div className="mt-4">
-        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-sm">
-          <h3 className="font-semibold text-frost-200">
-            Geçmiş Sensör Trendi (21:35–22:00 UTC)
-          </h3>
-          {selectedModule.status === 'nominal' &&
-            selectedModule.id !== 'hab' && (
-              <span className="rounded bg-status-nominal/20 px-2 py-0.5 text-sm font-medium text-status-nominal">
-                Onarıldı (Nominal)
-              </span>
-            )}
+      {/* 6 Noktalı SVG Sensör Osiloskop Grafiği */}
+      <div className="mt-3 border border-[#262B34] bg-[#0A0C0F] p-2.5">
+        <div className="mb-1 flex items-center justify-between font-mono text-[10px] tracking-wider text-[#64748B]">
+          <span>SENSOR TREND (21:35–22:00 UTC)</span>
+          <span className="text-[#10B981]">--- TARGET: {selectedModule.nominal_reading}</span>
         </div>
 
-        <div className="w-full overflow-hidden rounded-lg border border-space-700/80 bg-space-950/80 p-2">
-          <svg
-            viewBox={`0 0 ${chartW} ${chartH}`}
-            className="block h-auto w-full"
-            role="img"
-            aria-label={`${selectedModule.name} 21:35 ile 22:00 UTC arası ${metricLabel} sensör grafiği`}
-          >
-            {/* Yatay kılavuz çizgileri */}
-            {[0, 0.5, 1].map((t) => {
-              const y = pad.top + t * plotH;
-              const val = maxVal - t * (maxVal - minVal);
-              return (
-                <g key={t}>
-                  <line
-                    x1={pad.left}
-                    y1={y}
-                    x2={chartW - pad.right}
-                    y2={y}
-                    stroke="#1e2f54"
-                    strokeWidth="1"
-                  />
-                  <text
-                    x={pad.left - 6}
-                    y={y + 4}
-                    textAnchor="end"
-                    fill="#cbd6ea"
-                    fontSize="11"
-                    fontFamily="ui-monospace, monospace"
-                  >
-                    {Number.isInteger(val) ? val : val.toFixed(1)}
-                  </text>
-                </g>
-              );
-            })}
+        <svg
+          viewBox={`0 0 ${chartW} ${chartH}`}
+          className="h-32 w-full overflow-visible"
+          role="img"
+          aria-label={`${selectedModule.name} 21:35 ile 22:00 arası 6 noktalı sensör grafiği`}
+        >
+          {[0, 0.5, 1].map((ratio) => {
+            const y = pad.top + plotH * ratio;
+            const labelVal = maxVal - (maxVal - minVal) * ratio;
+            return (
+              <g key={ratio}>
+                <line
+                  x1={pad.left}
+                  y1={y}
+                  x2={chartW - pad.right}
+                  y2={y}
+                  stroke="#262B34"
+                  strokeDasharray="2 3"
+                  strokeWidth="1"
+                />
+                <text
+                  x={pad.left - 5}
+                  y={y + 3}
+                  textAnchor="end"
+                  fill="#64748B"
+                  fontSize="9"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {Number.isInteger(labelVal) ? labelVal : labelVal.toFixed(1)}
+                </text>
+              </g>
+            );
+          })}
 
-            {/* Nominal hedef çizgisi */}
-            <line
-              x1={pad.left}
-              y1={nominalY}
-              x2={chartW - pad.right}
-              y2={nominalY}
-              stroke="#10b981"
-              strokeWidth="1.25"
-              strokeDasharray="4 4"
+          <line
+            x1={pad.left}
+            y1={nominalY}
+            x2={chartW - pad.right}
+            y2={nominalY}
+            stroke="#10B981"
+            strokeDasharray="4 3"
+            strokeWidth="1.2"
+          />
+
+          {moduleTelemetry.length > 1 && (
+            <polyline
+              fill="none"
+              stroke={meta.stroke}
+              strokeWidth="2"
+              strokeLinejoin="miter"
+              points={polylinePoints}
             />
-            <text
-              x={chartW - pad.right}
-              y={Math.max(12, nominalY - 4)}
-              textAnchor="end"
-              fill="#10b981"
-              fontSize="10.5"
-              fontWeight="600"
-            >
-              Hedef: {nominalVal}
-            </text>
+          )}
 
-            {/* Alan dolgusu + çizgi */}
-            {areaStr && (
-              <polygon
-                points={areaStr}
-                fill={meta.stroke}
-                fillOpacity="0.14"
-              />
-            )}
-            {pointsStr && (
-              <polyline
-                fill="none"
-                stroke={meta.stroke}
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={pointsStr}
-              />
-            )}
-
-            {/* 6 veri noktası ve UTC saat etiketleri */}
-            {moduleTelemetry.map((pt, idx) => {
-              const cx = getX(idx);
-              const cy = getY(Number(pt.value));
-              return (
-                <g key={pt.id}>
-                  <circle
-                    cx={cx}
-                    cy={cy}
-                    r="4"
-                    fill="#060b18"
-                    stroke={meta.stroke}
-                    strokeWidth="2.2"
-                  >
-                    <title>
-                      {formatShortUTC(pt.timestamp)} UTC: {pt.value} {pt.unit}
-                    </title>
-                  </circle>
-                  <text
-                    x={cx}
-                    y={chartH - 8}
-                    textAnchor="middle"
-                    fill="#cbd6ea"
-                    fontSize="10.5"
-                    fontFamily="ui-monospace, monospace"
-                  >
-                    {formatShortUTC(pt.timestamp)}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
-        </div>
+          {moduleTelemetry.map((point, idx) => {
+            const cx = getX(idx);
+            const cy = getY(Number(point.value));
+            return (
+              <g key={point.id}>
+                <rect
+                  x={cx - 3}
+                  y={cy - 3}
+                  width="6"
+                  height="6"
+                  fill="#0A0C0F"
+                  stroke={meta.stroke}
+                  strokeWidth="1.8"
+                />
+                <text
+                  x={cx}
+                  y={chartH - 6}
+                  textAnchor="middle"
+                  fill="#64748B"
+                  fontSize="9"
+                  fontFamily="JetBrains Mono, monospace"
+                >
+                  {formatClockUTC(point.timestamp)}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
       </div>
 
-      {/* Olay Zaman Çizelgesi (event_logs — 21:40 power kök neden vurgusu) */}
-      <div className="mt-4">
-        <h3 className="mb-2 flex items-center gap-1.5 text-sm font-semibold text-frost-200">
-          <Clock className="h-4 w-4 text-aurora-gold" aria-hidden="true" />
-          Sistem Olay Kayıtları (Kronolojik)
-        </h3>
-        <ol className="space-y-2 text-sm">
+      {/* Sistem Olay Kayıtları */}
+      <div className="mt-3">
+        <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] tracking-widest text-[#64748B]">
+          <span className="inline-flex items-center gap-1">
+            <Clock className="h-3 w-3 text-[#F5A623]" aria-hidden="true" />
+            EVENT LOGS (CHRONOLOGICAL)
+          </span>
+          <span className="text-[#EF4444]">ROOT CAUSE: 21:40 PWR</span>
+        </div>
+
+        <ol className="max-h-48 divide-y divide-[#262B34] overflow-y-auto border border-[#262B34] bg-[#0A0C0F]">
           {sortedLogs.map((log) => {
-            const isSelectedLog = log.module_id === selectedModule.id;
             const isRootCause = log.id === earliestLogId && log.module_id === 'power';
-            const sevClass =
-              log.severity === 'critical'
-                ? 'border-status-critical/70 bg-status-critical/10'
-                : log.severity === 'warning'
-                  ? 'border-status-degraded/60 bg-status-degraded/10'
-                  : 'border-space-700 bg-space-950/60';
+            const isCurrentModule = log.module_id === selectedModule.id;
 
             return (
               <li key={log.id}>
                 <button
                   type="button"
                   onClick={() => onSelectModule?.(log.module_id)}
-                  className={`w-full rounded-lg border px-3 py-2 text-left transition ${sevClass} ${
-                    isSelectedLog
-                      ? 'ring-2 ring-aurora-gold/80'
-                      : 'hover:border-frost-400/70'
+                  className={`w-full px-3 py-2 text-left font-mono text-xs transition ${
+                    isCurrentModule
+                      ? 'bg-[#181C24] text-[#E2E8F0]'
+                      : 'text-[#94A3B8] hover:bg-[#12151B]'
                   }`}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-mono font-bold text-frost-50">
-                      {formatShortUTC(log.timestamp)} UTC ·{' '}
-                      <span className="uppercase">{log.module_id}</span>
+                  <div className="flex items-center justify-between gap-2 text-[10px]">
+                    <span className="font-bold text-[#E2E8F0]">
+                      {formatClockUTC(log.timestamp)} UTC // {log.module_id.toUpperCase()}
                     </span>
-                    <div className="flex items-center gap-1.5">
-                      {isRootCause && (
-                        <span className="rounded bg-status-critical px-2 py-0.5 text-sm font-bold text-white">
-                          İlk Olay · Kök Neden
-                        </span>
-                      )}
-                      {log.severity === 'critical' && !isRootCause && (
-                        <span className="font-semibold text-status-critical">
-                          ⛔ Kritik
-                        </span>
-                      )}
-                      {log.severity === 'warning' && (
-                        <span className="font-semibold text-status-degraded">
-                          ⚠️ Uyarı
-                        </span>
-                      )}
-                      {log.severity === 'info' && (
-                        <span className="font-semibold text-status-nominal">
-                          ✓ Bilgi
-                        </span>
-                      )}
-                    </div>
+                    <span
+                      className={
+                        isRootCause
+                          ? 'font-bold text-[#EF4444]'
+                          : log.severity === 'critical'
+                            ? 'text-[#EF4444]'
+                            : log.severity === 'warning'
+                              ? 'text-[#F5A623]'
+                              : 'text-[#0D9488]'
+                      }
+                    >
+                      {isRootCause ? '[ROOT CAUSE]' : `[${log.severity.toUpperCase()}]`}
+                    </span>
                   </div>
-                  <p className="mt-1 text-sm text-frost-200">{log.message}</p>
+                  <p className="mt-0.5 font-sans text-xs text-[#CBD5E1]">{log.message}</p>
                 </button>
               </li>
             );
