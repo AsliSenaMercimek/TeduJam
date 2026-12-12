@@ -124,6 +124,14 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
     tubeMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.clone().normalize());
     corridorGroup.add(tubeMesh);
 
+    // Yürüyüş köprüsü güvertesi (robotların geçiş hattını görsel olarak vurgular)
+    const deckGeo = trackGeo(new THREE.BoxGeometry(0.68, 0.06, length));
+    const deckMesh = new THREE.Mesh(deckGeo, frameMat);
+    deckMesh.position.copy(start).add(end).multiplyScalar(0.5);
+    deckMesh.position.y = 0.68;
+    deckMesh.lookAt(end.x, 0.68, end.z);
+    corridorGroup.add(deckMesh);
+
     // Koridor boyunca 2 basınç halkası
     [0.32, 0.68].forEach((t) => {
       const ring = new THREE.Mesh(ringGeoShared, corridorRingMat);
@@ -452,6 +460,7 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
       selectRingMat,
       animatedParts,
       labelEl,
+      nominalFlashTimer: 0,
     });
   });
 
@@ -493,10 +502,17 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
     list.forEach((mod) => {
       const entry = moduleEntries.get(mod.id);
       if (!entry) return;
-      const theme = getStatusTheme(mod.status);
-      entry.status = mod.status || 'nominal';
+      const prevStatus = entry.status;
+      const nextStatus = mod.status || 'nominal';
+      const theme = getStatusTheme(nextStatus);
+      entry.status = nextStatus;
       entry.name = mod.name || entry.name;
       entry.healthPercent = typeof mod.health_percent === 'number' ? mod.health_percent : entry.healthPercent;
+
+      // Arızalı/kilitli durumdan nominal duruma yeni geçtiyse yeşil onay dalgası tetikle
+      if (prevStatus && prevStatus !== 'nominal' && nextStatus === 'nominal') {
+        entry.nominalFlashTimer = 1.25;
+      }
 
       entry.statusMat.color.setHex(theme.colorHex);
       entry.statusMat.emissive.setHex(theme.emissiveHex);
@@ -531,17 +547,33 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
     return new THREE.Vector3(...cfg.position);
   }
 
-  function update(elapsedSec, reducedMotion) {
+  function update(elapsedSec, reducedMotion, deltaSec = 0.016) {
     moduleEntries.forEach((entry) => {
       const theme = getStatusTheme(entry.status);
       const isSelected = entry.id === selectedId;
       const isHovered = entry.id === hoveredId;
 
+      if (entry.nominalFlashTimer > 0) {
+        entry.nominalFlashTimer = Math.max(0, entry.nominalFlashTimer - deltaSec);
+      }
+
       // Durum ışığı & nabız halkası
       if (entry.status === 'nominal') {
-        entry.statusMat.emissiveIntensity = isSelected || isHovered ? 0.8 : 0.45;
-        entry.alertRingMat.opacity = 0;
-        entry.pulseWaveMat.opacity = 0;
+        if (entry.nominalFlashTimer > 0) {
+          const p = 1 - entry.nominalFlashTimer / 1.25;
+          entry.statusMat.emissiveIntensity = 1.45 - p * 0.85;
+          entry.alertRingMat.opacity = (1 - p) * 0.75;
+          if (!reducedMotion) {
+            entry.pulseWave.scale.setScalar(1 + p * 0.55);
+            entry.pulseWaveMat.opacity = (1 - p) * 0.85;
+          } else {
+            entry.pulseWaveMat.opacity = 0;
+          }
+        } else {
+          entry.statusMat.emissiveIntensity = isSelected || isHovered ? 0.8 : 0.45;
+          entry.alertRingMat.opacity = 0;
+          entry.pulseWaveMat.opacity = 0;
+        }
       } else if (reducedMotion) {
         // Hareket azaltma açıksa sabit, yüksek okunaklı uyarı halkası
         entry.statusMat.emissiveIntensity = entry.status === 'critical' ? 1.15 : 0.75;

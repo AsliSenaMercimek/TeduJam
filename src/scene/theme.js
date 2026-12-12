@@ -177,6 +177,77 @@ export const CORRIDOR_LINKS = [
   ['life', 'dock'],
 ];
 
+export const WALKABLE_CONFIG = {
+  moduleRadiusScale: 1.12,
+  bridgeHalfWidth: 0.78,
+  proximityPadding: 0.42,
+};
+
+/**
+ * Bir (x, z) noktasının (ax, az)-(bx, bz) doğru parçasına en kısa mesafesini döndürür.
+ */
+function distancePointToSegmentXZ(px, pz, ax, az, bx, bz) {
+  const vx = bx - ax;
+  const vz = bz - az;
+  const wx = px - ax;
+  const wz = pz - az;
+  const lenSq = vx * vx + vz * vz;
+  if (lenSq <= 1e-6) {
+    return Math.hypot(px - ax, pz - az);
+  }
+  const t = Math.max(0, Math.min(1, (wx * vx + wz * vz) / lenSq));
+  const projX = ax + t * vx;
+  const projZ = az + t * vz;
+  return Math.hypot(px - projX, pz - projZ);
+}
+
+/**
+ * 2D/XZ sınır çarpışma kontrolü:
+ * Nokta herhangi bir modül platformunun veya bağlantı köprüsünün içindeyse true döner.
+ */
+export function isWalkableXZ(x, z) {
+  for (const cfg of Object.values(MODULE_LAYOUT)) {
+    const dx = x - cfg.position[0];
+    const dz = z - cfg.position[2];
+    const maxR = cfg.radius * WALKABLE_CONFIG.moduleRadiusScale;
+    if (dx * dx + dz * dz <= maxR * maxR) {
+      return true;
+    }
+  }
+
+  for (const [fromId, toId] of CORRIDOR_LINKS) {
+    const a = MODULE_LAYOUT[fromId]?.position;
+    const b = MODULE_LAYOUT[toId]?.position;
+    if (!a || !b) continue;
+    const d = distancePointToSegmentXZ(x, z, a[0], a[2], b[0], b[2]);
+    if (d <= WALKABLE_CONFIG.bridgeHalfWidth) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Verilen (x, z) konumu bir modül platformunun içindeyse o modülün ID'sini döndürür,
+ * yalnızca köprü üzerindeyse null döndürür.
+ */
+export function getModuleAtXZ(x, z) {
+  let closestId = null;
+  let closestDist = Infinity;
+
+  for (const cfg of Object.values(MODULE_LAYOUT)) {
+    const dist = Math.hypot(x - cfg.position[0], z - cfg.position[2]);
+    const triggerR = cfg.radius + WALKABLE_CONFIG.proximityPadding;
+    if (dist <= triggerR && dist < closestDist) {
+      closestDist = dist;
+      closestId = cfg.id;
+    }
+  }
+
+  return closestId;
+}
+
 export function getStatusTheme(status) {
   return STATUS_THEME[status] || STATUS_THEME.nominal;
 }

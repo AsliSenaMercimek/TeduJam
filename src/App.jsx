@@ -19,6 +19,8 @@ import {
   previewCommand,
   launchCapsule,
   analyzeMissionStatus,
+  checkLaunchReadiness,
+  validateCommand,
 } from './engine/simulationEngine.js';
 import { getNovaBriefing } from './engine/novaHints.js';
 import TopBar from './components/TopBar.jsx';
@@ -257,6 +259,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState('3d');
   const [webglFallbackReason, setWebglFallbackReason] = useState(null);
   const [activeSideTab, setActiveSideTab] = useState('module');
+  const [proximityModuleId, setProximityModuleId] = useState('hab');
   const [tutorialOpen, setTutorialOpen] = useState(() => {
     try {
       return !window.sessionStorage.getItem('aurora26_tutorial_seen_v1');
@@ -312,13 +315,109 @@ export default function App() {
     return getNovaBriefing(ctrl.sim);
   }, [ctrl.sim]);
 
-  // Jüri sunumu için gizli 'D' kısayolu: Demo Hızlandırıcı (NOVA planını adım adım oynatır)
+  const modalBlockingControls =
+    tutorialOpen ||
+    Boolean(ctrl.sim?.mission?.departed) ||
+    missionAnalysis?.status === 'unwinnable';
+
+  // Aktif robotun üzerinde bulunduğu modül için yakınlık etkileşimini (görev veya kapsül kalkışı) hesapla
+  const proximityPrompt = useMemo(() => {
+    const sim = ctrl.sim;
+    if (!sim || !proximityModuleId || sim.mission.departed) return null;
+
+    // 1) Tüm kalkış koşulları tamamsa ve robot dock üzerindeyse: [E] Kapsülü Ayır
+    if (proximityModuleId === 'dock' && checkLaunchReadiness(sim).ready) {
+      return {
+        kind: 'launch',
+        moduleId: 'dock',
+        ok: true,
+        title: 'Kapsülü Ayır',
+        costText: 'Kalkışa Hazır · 06:00 UTC öncesi',
+      };
+    }
+
+    // 2) Modüle ait kalan görevleri (alternatifle kapanmamış olanlar) tara
+    const completed = sim.completed_action_ids ?? [];
+    const activeBot = sim.bots.find((b) => b.id === ctrl.selectedBotId);
+    const candidates = (sim.repair_actions ?? []).filter((action) => {
+      if (action.module_id !== proximityModuleId) return false;
+      if (completed.includes(action.id)) return false;
+      const blockedByExclusive = (action.exclusive_with ?? []).some((exId) =>
+        completed.includes(exId)
+      );
+      return !blockedByExclusive;
+    });
+
+    if (candidates.length === 0) return null;
+
+    const evaluated = candidates.map((action) => ({
+      action,
+      validation: validateCommand(sim, ctrl.selectedBotId, action.id),
+      skillMatches: Boolean(activeBot?.skills.includes(action.required_skill)),
+    }));
+
+    const picked =
+      evaluated.find((item) => item.validation.ok) ||
+      evaluated.find((item) => item.skillMatches) ||
+      evaluated[0];
+
+    if (!picked) return null;
+
+    const { action, validation } = picked;
+    const costBase = `${action.energy_cost}E / ${action.duration_min} dk`;
+    return {
+      kind: 'action',
+      moduleId: proximityModuleId,
+      botId: ctrl.selectedBotId,
+      actionId: action.id,
+      ok: validation.ok,
+      title: action.name,
+      costText: validation.ok ? costBase : `${costBase} · Kilitli`,
+    };
+  }, [ctrl.sim, ctrl.selectedBotId, proximityModuleId]);
+
+  const proximityPromptRef = useRef(null);
+  proximityPromptRef.current = proximityPrompt;
+
+  const handleProximityInteract = () => {
+    const prompt = proximityPromptRef.current;
+    if (!prompt) return;
+    if (prompt.kind === 'launch') {
+      dispatch({ type: 'LAUNCH' });
+      return;
+    }
+    if (prompt.kind === 'action') {
+      dispatch({
+        type: 'EXECUTE_SINGLE',
+        botId: prompt.botId,
+        actionId: prompt.actionId,
+      });
+    }
+  };
+
+  // Klavye kısayolları:
+  // - 1, 2, 3: Aktif robot seçimi (SPARK, PATCH, SCOUT)
+  // - E / Space: Yakınlık etkileşimi (görev uygula veya kapsülü ayır)
+  // - Shift+P / Alt+D: Jüri sunumu için Demo Hızlandırıcı (WASD 'D' ile çakışmaz)
   useEffect(() => {
+    const BOT_KEY_MAP = {
+      Digit1: 'spark',
+      Numpad1: 'spark',
+      Digit2: 'patch',
+      Numpad2: 'patch',
+      Digit3: 'scout',
+      Numpad3: 'scout',
+    };
+
     const onKeyDown = (e) => {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
       const tag = e.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (e.key === 'd' || e.key === 'D') {
+
+      // Demo Hızlandırıcı: Alt+D veya Shift+P (D tuşu artık WASD hareketine ayrılmıştır)
+      if (
+        (e.altKey && (e.key === 'd' || e.key === 'D')) ||
+        (e.shiftKey && !e.ctrlKey && !e.metaKey && (e.key === 'P' || e.key === 'p'))
+      ) {
         e.preventDefault();
         setTutorialOpen(false);
         setDemoRunning((prev) => {
@@ -328,17 +427,35 @@ export default function App() {
             toast: {
               kind: 'info',
               messageTR: next
-                ? 'Demo Hızlandırıcı aktif (D): NOVA planı adım adım oynatılıyor...'
+                ? 'Demo Hızlandırıcı aktif (Shift+P): NOVA planı adım adım oynatılıyor...'
                 : 'Demo Hızlandırıcı durduruldu.',
             },
           });
           return next;
         });
+        return;
+      }
+
+      if (e.metaKey || e.ctrlKey || e.altKey || modalBlockingControls) return;
+
+      // 1, 2, 3 -> Robot seçimi
+      const mappedBot = BOT_KEY_MAP[e.code];
+      if (mappedBot) {
+        e.preventDefault();
+        dispatch({ type: 'SELECT_BOT', botId: mappedBot });
+        return;
+      }
+
+      // E veya Space -> Yakınlık etkileşimi
+      if (e.code === 'KeyE' || (e.code === 'Space' && proximityPromptRef.current)) {
+        e.preventDefault();
+        if (e.repeat) return;
+        handleProximityInteract();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [modalBlockingControls]);
 
   useEffect(() => {
     if (!demoRunning || !ctrl.sim) return undefined;
@@ -371,6 +488,18 @@ export default function App() {
 
     return () => clearTimeout(timer);
   }, [demoRunning, ctrl.sim, missionAnalysis?.status]);
+
+  const hasProximityInitRef = useRef(false);
+  const handleProximityChange = (moduleId) => {
+    setProximityModuleId(moduleId);
+    if (!hasProximityInitRef.current) {
+      hasProximityInitRef.current = true;
+      return;
+    }
+    if (moduleId) {
+      dispatch({ type: 'SELECT_MODULE', moduleId });
+    }
+  };
 
   const handleSelectModule = (moduleId) => {
     dispatch({ type: 'SELECT_MODULE', moduleId });
@@ -477,7 +606,7 @@ export default function App() {
                     className="inline-flex items-center gap-1.5 rounded-full border border-aurora-emerald bg-aurora-emerald/15 px-3 py-0.5 text-sm font-semibold text-aurora-emerald hover:bg-aurora-emerald/25"
                   >
                     <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                    Demo Oynatılıyor (D ile durdur)
+                    Demo Oynatılıyor (Shift+P ile durdur)
                   </button>
                 )}
               </div>
@@ -527,8 +656,13 @@ export default function App() {
               <SceneCanvas
                 state={ctrl.sim}
                 selectedModuleId={ctrl.selectedModuleId}
+                selectedBotId={ctrl.selectedBotId}
                 lastEvent={ctrl.lastEvent}
+                proximityPrompt={proximityPrompt}
+                keyboardEnabled={!modalBlockingControls}
                 onModuleSelect={handleSelectModule}
+                onProximityChange={handleProximityChange}
+                onInteract={handleProximityInteract}
                 onWebGLFallback={(reason) =>
                   setWebglFallbackReason(`WebGL kullanılamıyor (${reason})`)
                 }

@@ -21,14 +21,20 @@ export class StationScene {
     this.container = container;
     this.labelLayer = options.labelLayer || null;
     this.onModuleSelect = options.onModuleSelect || (() => {});
+    this.onProximityChange = options.onProximityChange || (() => {});
     this.onContextLost = options.onContextLost || (() => {});
     this.reducedMotion = Boolean(options.reducedMotion);
+    this.keyboardEnabled = options.keyboardEnabled !== false;
 
     this.disposed = false;
     this.rafId = null;
     this.clockStart = performance.now();
     this.lastFrameTime = this.clockStart;
     this.frustumSize = 11.4;
+    this.pressedKeys = new Set();
+    this._lastProximityModuleId = undefined;
+    this._currentFocusOffset = new THREE.Vector3();
+    this._activeBotPos = new THREE.Vector3();
 
     // 1. WebGLRenderer kurulumu
     this.renderer = new THREE.WebGLRenderer({
@@ -79,7 +85,7 @@ export class StationScene {
     // Issue #5 alt sistemleri: uzay/Noel ortamı, 3 micro-bot ve dönüş kapsülü
     this.subsystems = [];
     this.environment = createSpaceEnvironment();
-    this.bots = createStationBots();
+    this.bots = createStationBots({ labelLayer: this.labelLayer });
     this.capsule = createReturnCapsule();
     this.registerSubsystem(this.environment);
     this.registerSubsystem(this.bots);
@@ -167,12 +173,47 @@ export class StationScene {
 
     this._onWindowResize = () => this.handleResize();
 
+    const MOVE_KEY_CODES = new Set([
+      'KeyW',
+      'KeyA',
+      'KeyS',
+      'KeyD',
+      'ArrowUp',
+      'ArrowDown',
+      'ArrowLeft',
+      'ArrowRight',
+    ]);
+
+    this._onKeyDown = (event) => {
+      if (this.disposed || !this.keyboardEnabled) return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      const tag = event.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (!MOVE_KEY_CODES.has(event.code)) return;
+
+      if (event.code.startsWith('Arrow')) {
+        event.preventDefault();
+      }
+      this.pressedKeys.add(event.code);
+    };
+
+    this._onKeyUp = (event) => {
+      this.pressedKeys.delete(event.code);
+    };
+
+    this._onWindowBlur = () => {
+      this.pressedKeys.clear();
+    };
+
     canvas.addEventListener('pointermove', this._onPointerMove);
     canvas.addEventListener('pointerdown', this._onPointerDown);
     canvas.addEventListener('pointerup', this._onPointerUp);
     canvas.addEventListener('pointerleave', this._onPointerLeave);
     canvas.addEventListener('webglcontextlost', this._onWebGLContextLost, false);
     window.addEventListener('resize', this._onWindowResize);
+    window.addEventListener('keydown', this._onKeyDown);
+    window.addEventListener('keyup', this._onKeyUp);
+    window.addEventListener('blur', this._onWindowBlur);
 
     if (typeof ResizeObserver !== 'undefined') {
       this._resizeObserver = new ResizeObserver(() => this.handleResize());
@@ -212,7 +253,10 @@ export class StationScene {
   /**
    * React/App tarafından gelen güncel simülasyon durumunu sahneye yansıtır.
    */
-  updateState(state, { selectedModuleId = null, lastEvent = null } = {}) {
+  updateState(
+    state,
+    { selectedModuleId = null, selectedBotId = null, lastEvent = null } = {}
+  ) {
     if (this.disposed || !state) return;
 
     if (state.modules) {
@@ -221,12 +265,38 @@ export class StationScene {
     if (selectedModuleId !== undefined) {
       this.stationModules.setSelected(selectedModuleId);
     }
+    if (selectedBotId) {
+      this.bots.setSelectedBot(selectedBotId);
+    }
 
     this.subsystems.forEach((sub) => {
       if (typeof sub.updateState === 'function') {
-        sub.updateState(state, { selectedModuleId, lastEvent });
+        sub.updateState(state, { selectedModuleId, selectedBotId, lastEvent });
       }
     });
+
+    this._emitProximityIfChanged();
+  }
+
+  setSelectedBot(botId) {
+    if (this.disposed || !botId) return;
+    this.bots.setSelectedBot(botId);
+    this._emitProximityIfChanged();
+  }
+
+  setKeyboardEnabled(enabled) {
+    this.keyboardEnabled = Boolean(enabled);
+    if (!this.keyboardEnabled) {
+      this.pressedKeys.clear();
+    }
+  }
+
+  _emitProximityIfChanged() {
+    const modId = this.bots.getActiveBotModuleId();
+    if (modId !== this._lastProximityModuleId) {
+      this._lastProximityModuleId = modId;
+      this.onProximityChange(modId);
+    }
   }
 
   setSelectedModule(moduleId) {
@@ -268,14 +338,45 @@ export class StationScene {
     const elapsedSec = (now - this.clockStart) / 1000;
     this.lastFrameTime = now;
 
-    // Çok hafif kamera nefes alma hareketi (reducedMotion'da kapalı)
-    if (!this.reducedMotion) {
-      this.camera.position.x = this.cameraBasePos.x + Math.sin(elapsedSec * 0.25) * 0.18;
-      this.camera.position.y = this.cameraBasePos.y + Math.cos(elapsedSec * 0.2) * 0.1;
-      this.camera.lookAt(this.cameraLookTarget);
+    // 1. Klavye (WASD + Ok tuşları) ile aktif robot hareketi & çarpışma
+    if (this.keyboardEnabled && this.pressedKeys.size > 0) {
+      const right =
+        (this.pressedKeys.has('KeyD') || this.pressedKeys.has('ArrowRight') ? 1 : 0) -
+        (this.pressedKeys.has('KeyA') || this.pressedKeys.has('ArrowLeft') ? 1 : 0);
+      const up =
+        (this.pressedKeys.has('KeyW') || this.pressedKeys.has('ArrowUp') ? 1 : 0) -
+        (this.pressedKeys.has('KeyS') || this.pressedKeys.has('ArrowDown') ? 1 : 0);
+      if (right !== 0 || up !== 0) {
+        this.bots.moveActiveBot(right, up, deltaSec);
+      }
     }
 
-    this.stationModules.update(elapsedSec, this.reducedMotion);
+    // 2. Yakınlık modülü değiştiyse üst bileşene bildir
+    this._emitProximityIfChanged();
+
+    // 3. Aktif robotu yumuşak takip eden odak kamerası (sınırlandırılmış, tüm istasyonu kaybetmez)
+    this.bots.getActiveBotWorldPosition(this._activeBotPos);
+    const desiredOffsetX = Math.max(-2.2, Math.min(2.2, this._activeBotPos.x * 0.28));
+    const desiredOffsetZ = Math.max(-2.2, Math.min(2.2, this._activeBotPos.z * 0.28));
+    const followFactor = this.reducedMotion ? 1 : Math.min(1, deltaSec * 4.5);
+    this._currentFocusOffset.x += (desiredOffsetX - this._currentFocusOffset.x) * followFactor;
+    this._currentFocusOffset.z += (desiredOffsetZ - this._currentFocusOffset.z) * followFactor;
+
+    const driftX = this.reducedMotion ? 0 : Math.sin(elapsedSec * 0.25) * 0.14;
+    const driftY = this.reducedMotion ? 0 : Math.cos(elapsedSec * 0.2) * 0.08;
+
+    this.camera.position.set(
+      this.cameraBasePos.x + this._currentFocusOffset.x + driftX,
+      this.cameraBasePos.y + driftY,
+      this.cameraBasePos.z + this._currentFocusOffset.z
+    );
+    this.camera.lookAt(
+      this.cameraLookTarget.x + this._currentFocusOffset.x,
+      this.cameraLookTarget.y,
+      this.cameraLookTarget.z + this._currentFocusOffset.z
+    );
+
+    this.stationModules.update(elapsedSec, this.reducedMotion, deltaSec);
 
     this.subsystems.forEach((sub) => {
       if (typeof sub.update === 'function') {
@@ -287,6 +388,7 @@ export class StationScene {
 
     const { width, height } = this._getSize();
     this.stationModules.updateLabelPositions(this.camera, width, height);
+    this.bots.updateOverlayPositions(this.camera, width, height);
   }
 
   dispose() {
@@ -305,6 +407,10 @@ export class StationScene {
     canvas.removeEventListener('pointerleave', this._onPointerLeave);
     canvas.removeEventListener('webglcontextlost', this._onWebGLContextLost, false);
     window.removeEventListener('resize', this._onWindowResize);
+    window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener('keyup', this._onKeyUp);
+    window.removeEventListener('blur', this._onWindowBlur);
+    this.pressedKeys.clear();
 
     if (this._resizeObserver) {
       this._resizeObserver.disconnect();
