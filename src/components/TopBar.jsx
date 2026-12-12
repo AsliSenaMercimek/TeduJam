@@ -137,7 +137,7 @@ export default function TopBar({
               opacity="0.85"
             />
             {/* Aurora-26 node */}
-            <rect x="20" y="30" width="8" height="8" fill="#12151B" stroke="#0D9488" strokeWidth="1.5" />
+            <rect x="20" y="28" width="8" height="8" fill="#12151B" stroke="#0D9488" strokeWidth="1.5" />
             <text x="6" y="43" fill="#64748B" fontSize="8" fontFamily="JetBrains Mono, monospace">
               AURORA-26
             </text>

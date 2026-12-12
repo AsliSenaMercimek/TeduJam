@@ -71,7 +71,7 @@ export default function LaunchChecklist({ state, onLaunch }) {
         }`}
       >
         <Rocket className="h-4 w-4 shrink-0" aria-hidden="true" />
-        <span className="truncate">
+        <span className="text-center leading-tight">
           {departed
             ? 'HOMECOMING CAPSULE IN TRANSIT // EARTH BOUND'
             : readiness.ready

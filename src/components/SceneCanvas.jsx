@@ -203,7 +203,7 @@ export default function SceneCanvas({
     <div
       role="region"
       aria-label="Aurora-26 3D İstasyon Haritası — 1-3 ile robot seçin, WASD veya ok tuşlarıyla yürüyün, E veya Space ile etkileşime geçin"
-      className={`relative h-full min-h-[380px] w-full overflow-hidden border border-[#262B34] bg-[#0A0C0F] select-none ${className}`}
+      className={`relative min-h-[380px] w-full overflow-hidden border border-[#262B34] bg-[#0A0C0F] select-none ${className}`}
     >
       {/* Three.js Canvas */}
       <div ref={containerRef} className="absolute inset-0 h-full w-full" />
