@@ -296,11 +296,14 @@ export function createStationBots() {
       return;
     }
 
-    // lastEvent veya state.lastCommand üzerinden yeni görev animasyonu tetikle
-    const cmd =
-      lastEvent && lastEvent.ok !== false && lastEvent.bot_id && lastEvent.module_id
-        ? lastEvent
-        : state.lastCommand;
+    // lastEvent ({ type: 'command', log }) veya state.lastCommand üzerinden yeni görev animasyonu tetikle
+    const eventCmd =
+      lastEvent?.type === 'command' && lastEvent.log
+        ? lastEvent.log
+        : lastEvent && lastEvent.ok !== false && lastEvent.bot_id && lastEvent.module_id
+          ? lastEvent
+          : null;
+    const cmd = eventCmd || state.lastCommand;
 
     if (cmd && cmd.bot_id && cmd.module_id) {
       const sig = `${cmd.bot_id}:${cmd.action_id || ''}:${cmd.module_id}:${cmd.at_elapsed_min ?? state.mission?.elapsed_min ?? ''}:${cmd.timestamp ?? ''}`;
