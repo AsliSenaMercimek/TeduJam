@@ -252,12 +252,12 @@ export default function App() {
 
   // Kısa titreşim/toast temizleme
   useEffect(() => {
-    if (!ctrl.shakeActionId) return;
+    if (!ctrl.toast && !ctrl.shakeActionId) return;
     const id = setTimeout(() => {
       dispatch({ type: 'CLEAR_TOAST' });
     }, 4500);
     return () => clearTimeout(id);
-  }, [ctrl.shakeActionId]);
+  }, [ctrl.toast, ctrl.shakeActionId]);
 
   const previewDeltas = useMemo(() => {
     if (!ctrl.sim || !hoveredCommand) return null;
@@ -305,26 +305,26 @@ export default function App() {
         onReset={() => dispatch({ type: 'RESET' })}
       />
 
-      {/* Canlı Toast Bildirimi (Hata / Başarı / Bilgi) */}
+      {/* Yüzen Toast Bildirimi (Aşağı kaydırıldığında da görünür) */}
       {ctrl.toast && (
-        <div className="mx-auto max-w-[1440px] px-4 pt-3">
+        <div className="pointer-events-none fixed right-4 bottom-4 left-4 z-50 flex justify-end sm:left-auto">
           <div
             role={ctrl.toast.kind === 'error' ? 'alert' : 'status'}
-            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm font-medium ${
+            className={`pointer-events-auto flex max-w-md items-start justify-between gap-3 rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl backdrop-blur-md ${
               ctrl.toast.kind === 'error'
-                ? 'border-status-critical bg-status-critical/15 text-frost-50'
+                ? 'border-status-critical bg-space-950/95 text-frost-50 ring-1 ring-status-critical/40'
                 : ctrl.toast.kind === 'success'
-                  ? 'border-status-nominal/60 bg-status-nominal/15 text-frost-50'
-                  : 'border-aurora-gold/40 bg-space-900 text-frost-200'
+                  ? 'border-status-nominal/70 bg-space-950/95 text-frost-50 ring-1 ring-status-nominal/30'
+                  : 'border-aurora-gold/50 bg-space-950/95 text-frost-200'
             }`}
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-start gap-2.5">
               {ctrl.toast.kind === 'error' ? (
-                <AlertTriangle className="h-4 w-4 shrink-0 text-status-critical" />
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-status-critical" />
               ) : ctrl.toast.kind === 'success' ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-status-nominal" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-status-nominal" />
               ) : (
-                <Info className="h-4 w-4 shrink-0 text-aurora-gold" />
+                <Info className="mt-0.5 h-4 w-4 shrink-0 text-aurora-gold" />
               )}
               <span>{ctrl.toast.messageTR}</span>
             </div>
