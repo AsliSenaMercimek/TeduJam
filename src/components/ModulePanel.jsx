@@ -3,32 +3,28 @@ import { Activity, Clock } from 'lucide-react';
 
 const STATUS_META = {
   critical: {
-    code: '[CRIT]',
-    label: 'CRITICAL',
-    badgeClass: 'border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]',
-    barClass: 'bg-[#EF4444]',
-    stroke: '#EF4444',
+    code: '[CRITICAL]',
+    badgeClass: 'border-[#EA580C] bg-[#EA580C]/15 text-[#EA580C]',
+    barClass: 'bg-[#EA580C]',
+    stroke: '#EA580C',
   },
   blocked: {
-    code: '[LOCK]',
-    label: 'BLOCKED',
-    badgeClass: 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]',
-    barClass: 'bg-[#F5A623]',
-    stroke: '#F5A623',
+    code: '[LOCKED]',
+    badgeClass: 'border-[#EA580C] bg-[#F9F8F4] text-[#EA580C]',
+    barClass: 'bg-[#EA580C]',
+    stroke: '#EA580C',
   },
   degraded: {
-    code: '[DEGR]',
-    label: 'DEGRADED',
-    badgeClass: 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]',
-    barClass: 'bg-[#F5A623]',
-    stroke: '#F5A623',
+    code: '[DEGRADED]',
+    badgeClass: 'border-[#B45309] bg-[#F9F8F4] text-[#B45309]',
+    barClass: 'bg-[#B45309]',
+    stroke: '#B45309',
   },
   nominal: {
-    code: '[NOM]',
-    label: 'NOMINAL',
-    badgeClass: 'border-[#10B981] bg-[#10B981]/15 text-[#10B981]',
-    barClass: 'bg-[#10B981]',
-    stroke: '#10B981',
+    code: '[NOMINAL]',
+    badgeClass: 'border-[#15803D] bg-[#15803D] text-[#F9F8F4]',
+    barClass: 'bg-[#15803D]',
+    stroke: '#15803D',
   },
 };
 
@@ -120,16 +116,15 @@ export default function ModulePanel({
   return (
     <section
       aria-label="Modül Teşhis ve Sensör Paneli"
-      className="tac-panel p-4 text-[#E2E8F0]"
+      className="bp-panel p-4 text-[#1E242B]"
     >
-      {/* Başlık */}
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#262B34] pb-2.5">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#1E242B] pb-2.5">
         <div>
-          <span className="flex items-center gap-1.5 font-mono text-[10px] tracking-widest text-[#64748B]">
-            <Activity className="h-3.5 w-3.5 text-[#0D9488]" aria-hidden="true" />
+          <span className="flex items-center gap-1.5 font-mono text-[10px] font-bold tracking-widest text-[#525866]">
+            <Activity className="h-3.5 w-3.5 text-[#1D4ED8]" strokeWidth={1.5} aria-hidden="true" />
             [DIA-04] // SYS-{selectedModule.id.toUpperCase()} TELEMETRY
           </span>
-          <h2 className="mt-0.5 font-display text-base font-bold text-[#E2E8F0]">
+          <h2 className="mt-0.5 font-display text-base font-bold tracking-tight text-[#1E242B]">
             {selectedModule.name}
           </h2>
         </div>
@@ -137,21 +132,20 @@ export default function ModulePanel({
         <span
           className={`border px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider ${meta.badgeClass}`}
         >
-          {meta.code} {meta.label}
+          {meta.code}
         </span>
       </div>
 
-      {/* Sağlık + Mevcut / Hedef */}
       <div className="mt-3 space-y-2.5 font-mono">
         <div>
           <div className="mb-1 flex items-center justify-between text-xs">
-            <span className="text-[#64748B]">INTEGRITY</span>
-            <span className="font-bold text-[#E2E8F0]">
+            <span className="text-[#525866]">INTEGRITY</span>
+            <span className="font-bold text-[#1E242B]">
               {selectedModule.health_percent}%
             </span>
           </div>
           <div
-            className="h-1.5 w-full bg-[#0A0C0F] ring-1 ring-[#262B34]"
+            className="h-2 w-full border border-[#1E242B] bg-[#F9F8F4]"
             role="progressbar"
             aria-valuenow={selectedModule.health_percent}
             aria-valuemin={0}
@@ -166,28 +160,28 @@ export default function ModulePanel({
         </div>
 
         <div className="grid grid-cols-2 gap-2 text-xs">
-          <div className="border border-[#262B34] bg-[#0A0C0F] px-2.5 py-2">
-            <span className="block text-[10px] text-[#64748B]">
+          <div className="border border-[#1E242B] bg-[#F9F8F4] px-2.5 py-2">
+            <span className="block text-[10px] text-[#525866]">
               CURRENT ({metricLabel})
             </span>
-            <strong className="text-sm text-[#E2E8F0]">
+            <strong className="text-sm text-[#1E242B]">
               {formatReading(selectedModule.reading, selectedModule.unit)}
             </strong>
           </div>
-          <div className="border border-[#262B34] bg-[#0A0C0F] px-2.5 py-2">
-            <span className="block text-[10px] text-[#64748B]">NOMINAL TARGET</span>
-            <strong className="text-sm text-[#10B981]">
+          <div className="border border-[#1E242B] bg-[#F9F8F4] px-2.5 py-2">
+            <span className="block text-[10px] text-[#525866]">NOMINAL TARGET</span>
+            <strong className="text-sm text-[#15803D]">
               {formatReading(selectedModule.nominal_reading, selectedModule.unit)}
             </strong>
           </div>
         </div>
       </div>
 
-      {/* 6 Noktalı SVG Sensör Osiloskop Grafiği */}
-      <div className="mt-3 border border-[#262B34] bg-[#0A0C0F] p-2.5">
-        <div className="mb-1 flex items-center justify-between font-mono text-[10px] tracking-wider text-[#64748B]">
-          <span>SENSOR TREND (21:35–22:00 UTC)</span>
-          <span className="text-[#10B981]">--- TARGET: {selectedModule.nominal_reading}</span>
+      {/* 6 Noktalı Blueprint SVG Sensör Grafiği */}
+      <div className="mt-3 border border-[#1E242B] bg-[#F9F8F4] p-2.5">
+        <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-bold tracking-wider text-[#525866]">
+          <span>SENSOR PLOT (21:35–22:00 UTC)</span>
+          <span className="text-[#15803D]">--- TARGET: {selectedModule.nominal_reading}</span>
         </div>
 
         <svg
@@ -206,7 +200,8 @@ export default function ModulePanel({
                   y1={y}
                   x2={chartW - pad.right}
                   y2={y}
-                  stroke="#262B34"
+                  stroke="#1E242B"
+                  strokeOpacity="0.15"
                   strokeDasharray="2 3"
                   strokeWidth="1"
                 />
@@ -214,7 +209,7 @@ export default function ModulePanel({
                   x={pad.left - 5}
                   y={y + 3}
                   textAnchor="end"
-                  fill="#64748B"
+                  fill="#525866"
                   fontSize="9"
                   fontFamily="JetBrains Mono, monospace"
                 >
@@ -229,9 +224,9 @@ export default function ModulePanel({
             y1={nominalY}
             x2={chartW - pad.right}
             y2={nominalY}
-            stroke="#10B981"
+            stroke="#15803D"
             strokeDasharray="4 3"
-            strokeWidth="1.2"
+            strokeWidth="1.4"
           />
 
           {moduleTelemetry.length > 1 && (
@@ -254,7 +249,7 @@ export default function ModulePanel({
                   y={cy - 3}
                   width="6"
                   height="6"
-                  fill="#0A0C0F"
+                  fill="#F9F8F4"
                   stroke={meta.stroke}
                   strokeWidth="1.8"
                 />
@@ -262,7 +257,7 @@ export default function ModulePanel({
                   x={cx}
                   y={chartH - 6}
                   textAnchor="middle"
-                  fill="#64748B"
+                  fill="#525866"
                   fontSize="9"
                   fontFamily="JetBrains Mono, monospace"
                 >
@@ -274,17 +269,17 @@ export default function ModulePanel({
         </svg>
       </div>
 
-      {/* Sistem Olay Kayıtları */}
+      {/* Olay Kayıtları */}
       <div className="mt-3">
-        <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] tracking-widest text-[#64748B]">
+        <div className="mb-1.5 flex items-center justify-between font-mono text-[10px] font-bold tracking-widest text-[#525866]">
           <span className="inline-flex items-center gap-1">
-            <Clock className="h-3 w-3 text-[#F5A623]" aria-hidden="true" />
+            <Clock className="h-3 w-3 text-[#1D4ED8]" strokeWidth={1.5} aria-hidden="true" />
             EVENT LOGS (CHRONOLOGICAL)
           </span>
-          <span className="text-[#EF4444]">ROOT CAUSE: 21:40 PWR</span>
+          <span className="text-[#EA580C]">ROOT CAUSE: 21:40 PWR</span>
         </div>
 
-        <ol className="max-h-48 divide-y divide-[#262B34] overflow-y-auto border border-[#262B34] bg-[#0A0C0F]">
+        <ol className="max-h-48 divide-y divide-[#1E242B]/20 overflow-y-auto border border-[#1E242B] bg-[#F9F8F4]">
           {sortedLogs.map((log) => {
             const isRootCause = log.id === earliestLogId && log.module_id === 'power';
             const isCurrentModule = log.module_id === selectedModule.id;
@@ -296,29 +291,27 @@ export default function ModulePanel({
                   onClick={() => onSelectModule?.(log.module_id)}
                   className={`w-full px-3 py-2 text-left font-mono text-xs transition ${
                     isCurrentModule
-                      ? 'bg-[#181C24] text-[#E2E8F0]'
-                      : 'text-[#94A3B8] hover:bg-[#12151B]'
+                      ? 'bg-[#EAE6DC] text-[#1E242B]'
+                      : 'text-[#525866] hover:bg-[#F4F2EC]'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 text-[10px]">
-                    <span className="font-bold text-[#E2E8F0]">
+                    <span className="font-bold text-[#1E242B]">
                       {formatClockUTC(log.timestamp)} UTC // {log.module_id.toUpperCase()}
                     </span>
                     <span
                       className={
-                        isRootCause
-                          ? 'font-bold text-[#EF4444]'
-                          : log.severity === 'critical'
-                            ? 'text-[#EF4444]'
-                            : log.severity === 'warning'
-                              ? 'text-[#F5A623]'
-                              : 'text-[#0D9488]'
+                        isRootCause || log.severity === 'critical'
+                          ? 'font-bold text-[#EA580C]'
+                          : log.severity === 'warning'
+                            ? 'font-bold text-[#B45309]'
+                            : 'font-bold text-[#1D4ED8]'
                       }
                     >
                       {isRootCause ? '[ROOT CAUSE]' : `[${log.severity.toUpperCase()}]`}
                     </span>
                   </div>
-                  <p className="mt-0.5 font-sans text-xs text-[#CBD5E1]">{log.message}</p>
+                  <p className="mt-0.5 font-sans text-xs text-[#1E242B]">{log.message}</p>
                 </button>
               </li>
             );

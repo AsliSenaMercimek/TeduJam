@@ -1,25 +1,24 @@
 @import "tailwindcss";
 
 @theme {
-  /* Industrial Aerospace Obsidian & Composite Steel Palette */
-  --color-space-950: #0a0c0f;
-  --color-space-900: #12151b;
-  --color-space-800: #181c24;
-  --color-space-700: #262b34;
-  --color-frost-50: #e2e8f0;
-  --color-frost-200: #cbd5e1;
-  --color-frost-400: #64748b;
+  /* Daylight Aerospace Engineering & NASA Technical Blueprint Palette */
+  --color-space-950: #f4f2ec; /* Warm alabaster drafting paper */
+  --color-space-900: #eae6dc; /* Crisp paper-gray modular panel */
+  --color-space-800: #f9f8f4; /* Elevated drafting card */
+  --color-space-700: #1e242b; /* Razor-sharp charcoal ink border */
+  --color-frost-50: #1e242b; /* High-contrast charcoal ink text */
+  --color-frost-200: #334155; /* Secondary ink */
+  --color-frost-400: #525866; /* Technical metadata */
 
-  /* Telemetry & Tactical Status Colors */
-  --color-status-critical: #ef4444;
-  --color-status-blocked: #f5a623;
-  --color-status-degraded: #f5a623;
-  --color-status-nominal: #10b981;
+  /* Semantic Status & Blueprint Accents */
+  --color-status-critical: #ea580c; /* International Safety Orange */
+  --color-status-blocked: #ea580c;
+  --color-status-degraded: #b45309;
+  --color-status-nominal: #15803d; /* Deep Forest Pine Green */
 
-  /* Aerospace Accent & Celestial Christmas-Eve Nuances */
-  --color-aurora-gold: #f5a623;
-  --color-aurora-emerald: #0d9488;
-  --color-festive-crimson: #9f1239;
+  --color-aurora-gold: #1d4ed8; /* Cobalt Blueprint Blue */
+  --color-aurora-emerald: #15803d; /* Deep Forest Pine Green */
+  --color-festive-crimson: #ea580c;
 
   /* Typography */
   --font-display: "Space Grotesk", system-ui, -apple-system, sans-serif;
@@ -29,73 +28,84 @@
 @layer base {
   html {
     font-size: 16px;
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
     margin: 0;
     min-height: 100dvh;
-    background-color: #0a0c0f;
-    color: #e2e8f0;
+    background-color: #f4f2ec;
+    color: #1e242b;
     font-family: "Space Grotesk", system-ui, -apple-system, sans-serif;
     font-size: 0.9375rem;
     line-height: 1.45;
   }
 
+  .font-mono {
+    font-variant-numeric: tabular-nums;
+  }
+
   button:focus-visible,
   [tabindex]:focus-visible {
-    outline: 1px solid #f5a623;
+    outline: 2px solid #1d4ed8;
     outline-offset: 2px;
   }
 }
 
-/* Fine technical coordinate grid over obsidian carbon */
-.tac-grid-bg {
-  background-color: #0a0c0f;
+/* Architectural engineering drafting grid over warm alabaster paper */
+.bp-grid-bg {
+  background-color: #f4f2ec;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
-  background-size: 28px 28px;
+    linear-gradient(to right, rgba(30, 36, 43, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 36, 43, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
 }
 
-/* Matte composite dark steel panel with razor-sharp 1px graphite border */
-.tac-panel {
+/* Crisp paper-gray modular panel with razor-sharp 1px charcoal ink border */
+.bp-panel {
   position: relative;
-  background-color: #12151b;
-  border: 1px solid #262b34;
+  background-color: #eae6dc;
+  border: 1px solid #1e242b;
 }
 
-/* Crosshair corner ticks (+) for tactical instrumentation feel */
-.tac-panel::before,
-.tac-panel::after {
+/* Elevated alabaster card */
+.bp-card {
+  position: relative;
+  background-color: #f9f8f4;
+  border: 1px solid #1e242b;
+}
+
+/* Precision optical corner crosshair ticks (+) */
+.bp-panel::before,
+.bp-panel::after {
   content: "+";
   position: absolute;
   font-family: "JetBrains Mono", monospace;
   font-size: 10px;
   line-height: 1;
-  color: #475569;
+  color: #525866;
   pointer-events: none;
   user-select: none;
 }
 
-.tac-panel::before {
+.bp-panel::before {
   top: 2px;
   left: 4px;
 }
 
-.tac-panel::after {
+.bp-panel::after {
   bottom: 2px;
   right: 4px;
 }
 
-/* Tactical hazard stripes for locked/critical controls */
-.tac-hazard {
+/* International Safety Orange hazard stripes for locked launch state */
+.bp-hazard {
   background-image: repeating-linear-gradient(
     -45deg,
-    rgba(245, 166, 35, 0.12),
-    rgba(245, 166, 35, 0.12) 8px,
-    rgba(239, 68, 68, 0.12) 8px,
-    rgba(239, 68, 68, 0.12) 16px
+    rgba(234, 88, 12, 0.14),
+    rgba(234, 88, 12, 0.14) 8px,
+    rgba(249, 248, 244, 0.85) 8px,
+    rgba(249, 248, 244, 0.85) 16px
   );
 }
 
@@ -108,13 +118,13 @@
   }
 }
 
-.tac-radar-sweep {
+.bp-radar-sweep {
   transform-origin: center;
-  animation: radar-spin 4.5s linear infinite;
+  animation: radar-spin 5s linear infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tac-radar-sweep {
+  .bp-radar-sweep {
     animation: none !important;
   }
   *,

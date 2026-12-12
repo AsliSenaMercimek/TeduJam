@@ -27,10 +27,10 @@ const MAX_BOT_BATTERY = {
   scout: 50,
 };
 
-const BOT_SHORTCUT = {
-  spark: '1',
-  patch: '2',
-  scout: '3',
+const BOT_UNIT_CODE = {
+  spark: 'UNIT-01',
+  patch: 'UNIT-02',
+  scout: 'UNIT-03',
 };
 
 const BOT_ROLE_SUB = {
@@ -71,25 +71,26 @@ export default function CommandDeck({
   return (
     <section
       aria-label="Robot Komuta Güvertesi ve Plan Kuyruğu"
-      className="tac-panel space-y-4 p-4"
+      className="bp-panel space-y-4 p-4"
     >
       {/* Kilitlenme (Unwinnable) veya Oksijen Uyarısı */}
       {missionAnalysis?.status === 'unwinnable' && (
         <div
           role="alert"
-          className="border border-[#EF4444] bg-[#EF4444]/15 p-3.5 font-mono text-xs text-[#E2E8F0]"
+          className="border border-[#EA580C] bg-[#F9F8F4] p-3.5 font-mono text-xs text-[#1E242B]"
         >
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0 text-[#EF4444]"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[#EA580C]"
+                strokeWidth={1.5}
                 aria-hidden="true"
               />
               <div>
-                <h3 className="font-bold tracking-wider text-[#EF4444]">
+                <h3 className="font-bold tracking-wider text-[#EA580C]">
                   [ MISSION LOCKOUT // LAUNCH UNREACHABLE ]
                 </h3>
-                <p className="mt-1 font-sans text-sm text-[#E2E8F0]">
+                <p className="mt-1 font-sans text-sm text-[#1E242B]">
                   {missionAnalysis.reasonTR}
                 </p>
               </div>
@@ -99,18 +100,18 @@ export default function CommandDeck({
                 <button
                   type="button"
                   onClick={onUndo}
-                  className="inline-flex items-center gap-1.5 border border-[#E2E8F0]/40 bg-[#0A0C0F] px-3 py-1.5 font-mono text-xs font-bold hover:border-[#F5A623]"
+                  className="inline-flex items-center gap-1.5 border border-[#1E242B] bg-[#EAE6DC] px-3 py-1.5 font-mono text-xs font-bold hover:bg-[#1E242B] hover:text-[#F9F8F4]"
                 >
-                  <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Undo2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                   [ UNDO ]
                 </button>
               )}
               <button
                 type="button"
                 onClick={onReset}
-                className="inline-flex items-center gap-1.5 border border-[#EF4444] bg-[#EF4444] px-3 py-1.5 font-mono text-xs font-bold text-[#0A0C0F] hover:opacity-90"
+                className="inline-flex items-center gap-1.5 border border-[#EA580C] bg-[#EA580C] px-3 py-1.5 font-mono text-xs font-bold text-[#F9F8F4] hover:opacity-90"
               >
-                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                 [ RESET ]
               </button>
             </div>
@@ -121,28 +122,31 @@ export default function CommandDeck({
       {missionAnalysis?.status === 'winnable' && missionAnalysis.oxygenWarning && (
         <div
           role="status"
-          className="flex items-center gap-2.5 border border-[#F5A623] bg-[#F5A623]/10 px-3.5 py-2 font-mono text-xs text-[#E2E8F0]"
+          className="flex items-center gap-2.5 border border-[#EA580C] bg-[#F9F8F4] px-3.5 py-2 font-mono text-xs text-[#1E242B]"
         >
           <AlertTriangle
-            className="h-4 w-4 shrink-0 text-[#F5A623]"
+            className="h-4 w-4 shrink-0 text-[#EA580C]"
+            strokeWidth={1.5}
             aria-hidden="true"
           />
-          <span>[ O2 MARGIN CRITICAL ] {missionAnalysis.reasonTR}</span>
+          <span>
+            <strong className="text-[#EA580C]">[O2 MARGIN]</strong> {missionAnalysis.reasonTR}
+          </span>
         </div>
       )}
 
-      {/* 1. ACTIVE MICRO-BOTS [ 1 - 2 - 3 TO SELECT ] */}
+      {/* 1. MICRO-BOT DISPATCH (UNIT-01..03) */}
       <div>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#262B34] pb-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#1E242B] pb-2">
           <div>
-            <span className="block font-mono text-[10px] tracking-widest text-[#64748B]">
-              [BOT-05] // UNIT DISPATCH
+            <span className="block font-mono text-[10px] font-bold tracking-widest text-[#525866]">
+              [BOT-05] // MICRO-BOT DISPATCH
             </span>
-            <h2 className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
-              ACTIVE MICRO-BOTS [ 1 - 2 - 3 TO SELECT ]
+            <h2 className="font-display text-sm font-bold tracking-tight text-[#1E242B]">
+              ACTIVE MICRO-BOT UNITS [ 1 - 2 - 3 ]
             </h2>
           </div>
-          <span className="font-mono text-[11px] text-[#64748B]">
+          <span className="font-mono text-[11px] text-[#525866]">
             NO RECHARGE // SKILL LOCK ACTIVE
           </span>
         </div>
@@ -167,53 +171,53 @@ export default function CommandDeck({
                 onClick={() => onSelectBot(bot.id)}
                 className={`border p-3 text-left font-mono transition ${
                   isSelected
-                    ? 'border-[#F5A623] bg-[#181C24]'
-                    : 'border-[#262B34] bg-[#0A0C0F] hover:border-[#64748B]'
+                    ? 'border-2 border-[#1D4ED8] bg-[#F9F8F4]'
+                    : 'border-[#1E242B] bg-[#F9F8F4]/75 hover:bg-[#F9F8F4]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#E2E8F0]">
-                    <span className="text-[#F5A623]">[{BOT_SHORTCUT[bot.id]}]</span>{' '}
+                  <span className="text-xs font-bold text-[#1E242B]">
+                    <span className="text-[#1D4ED8]">{BOT_UNIT_CODE[bot.id]}:</span>{' '}
                     {bot.name}
                   </span>
                   <span
                     className={`border px-1.5 py-0.5 text-[10px] font-bold tracking-wider ${
                       isSelected
-                        ? 'border-[#0D9488] bg-[#0D9488]/20 text-[#0D9488]'
-                        : 'border-[#262B34] text-[#64748B]'
+                        ? 'border-[#1D4ED8] bg-[#1D4ED8] text-[#F9F8F4]'
+                        : 'border-[#1E242B]/30 bg-[#EAE6DC] text-[#525866]'
                     }`}
                   >
                     {isSelected ? 'PILOTING' : 'STANDBY'}
                   </span>
                 </div>
 
-                <p className="mt-1 font-sans text-xs text-[#94A3B8]">
+                <p className="mt-1 font-sans text-xs text-[#525866]">
                   {BOT_ROLE_SUB[bot.id]}
                 </p>
 
                 <div className="mt-2 flex items-center justify-between text-[11px]">
-                  <span className="text-[#64748B]">BATTERY:</span>
-                  <span className="font-bold text-[#E2E8F0]">
+                  <span className="text-[#525866]">BATTERY:</span>
+                  <span className="font-bold text-[#1E242B]">
                     {bot.battery_units}/{maxBat} U
                     {hoveredCost > 0 && (
-                      <span className="ml-1 text-[#F5A623]">(-{hoveredCost})</span>
+                      <span className="ml-1 text-[#EA580C]">(-{hoveredCost})</span>
                     )}
                   </span>
                 </div>
 
-                {/* Segmented 10-bar tactical battery gauge */}
+                {/* Segmented 10-bar blueprint battery gauge */}
                 <div className="mt-1 grid grid-cols-10 gap-0.5" aria-hidden="true">
                   {Array.from({ length: totalSegs }).map((_, idx) => (
                     <span
                       key={idx}
-                      className={`h-2 ${
+                      className={`h-2 border border-[#1E242B]/40 ${
                         idx < filledSegs
                           ? bot.battery_units <= 15
-                            ? 'bg-[#EF4444]'
+                            ? 'bg-[#EA580C]'
                             : isSelected
-                              ? 'bg-[#F5A623]'
-                              : 'bg-[#0D9488]'
-                          : 'bg-[#181C24] ring-1 ring-[#262B34]'
+                              ? 'bg-[#1D4ED8]'
+                              : 'bg-[#15803D]'
+                          : 'bg-[#EAE6DC]'
                       }`}
                     />
                   ))}
@@ -224,10 +228,10 @@ export default function CommandDeck({
         </div>
       </div>
 
-      {/* 2. Spare Parts Inventory Strip */}
-      <div className="flex flex-wrap items-center gap-2 border border-[#262B34] bg-[#0A0C0F] px-3 py-2 font-mono text-[11px]">
-        <span className="inline-flex items-center gap-1.5 font-bold text-[#F5A623]">
-          <Package className="h-3.5 w-3.5" aria-hidden="true" />
+      {/* 2. Spare Parts Manifest */}
+      <div className="flex flex-wrap items-center gap-2 border border-[#1E242B] bg-[#F9F8F4] px-3 py-2 font-mono text-[11px]">
+        <span className="inline-flex items-center gap-1.5 font-bold text-[#1D4ED8]">
+          <Package className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
           PARTS MANIFEST:
         </span>
         {state.inventory.map((part) => (
@@ -235,8 +239,8 @@ export default function CommandDeck({
             key={part.id}
             className={`border px-2 py-0.5 ${
               part.quantity > 0
-                ? 'border-[#262B34] bg-[#12151B] text-[#E2E8F0]'
-                : 'border-[#262B34]/50 bg-[#0A0C0F] text-[#475569] line-through'
+                ? 'border-[#1E242B]/40 bg-[#EAE6DC] text-[#1E242B]'
+                : 'border-[#1E242B]/20 bg-[#F4F2EC] text-[#525866] line-through'
             }`}
           >
             {part.name}: <strong>{part.quantity}</strong>
@@ -244,14 +248,14 @@ export default function CommandDeck({
         ))}
       </div>
 
-      {/* 3. TACTICAL REPAIR PROTOCOLS (9 ACTIONS) */}
+      {/* 3. 3x3 MISSION REPAIR PROTOCOLS */}
       <div>
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#262B34] pb-2">
-          <h2 className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
-            TACTICAL REPAIR PROTOCOLS ({completed.length}/{state.repair_actions.length} COMPLETED)
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[#1E242B] pb-2">
+          <h2 className="font-display text-sm font-bold tracking-tight text-[#1E242B]">
+            MISSION REPAIR PROTOCOLS ({completed.length}/{state.repair_actions.length} COMPLETED)
           </h2>
-          <span className="font-mono text-[11px] text-[#64748B]">
-            ACTIVE UNIT: <strong className="text-[#F5A623]">{selectedBotId.toUpperCase()}</strong>
+          <span className="font-mono text-[11px] text-[#525866]">
+            ACTIVE UNIT: <strong className="text-[#1D4ED8]">{selectedBotId.toUpperCase()}</strong>
           </span>
         </div>
 
@@ -273,76 +277,76 @@ export default function CommandDeck({
                 }
                 onMouseLeave={() => onHoverCommand(null)}
                 className={`flex flex-col justify-between border p-3 transition ${
-                  isShaking ? 'animate-pulse border-[#EF4444] ring-1 ring-[#EF4444]' : ''
+                  isShaking ? 'animate-pulse border-2 border-[#EA580C]' : ''
                 } ${
                   isDone
-                    ? 'border-[#10B981]/40 bg-[#10B981]/5 opacity-75'
+                    ? 'border-[#15803D]/50 bg-[#F9F8F4]/60 opacity-80'
                     : validation.ok
-                      ? 'border-[#262B34] bg-[#0A0C0F] hover:border-[#F5A623]'
-                      : 'border-[#262B34]/70 bg-[#0A0C0F]/60'
+                      ? 'border-[#1E242B] bg-[#F9F8F4] hover:border-[#1D4ED8]'
+                      : 'border-[#1E242B]/40 bg-[#F4F2EC]'
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <span className="block font-mono text-[10px] tracking-wider text-[#64748B]">
+                      <span className="block font-mono text-[10px] font-bold tracking-wider text-[#525866]">
                         {action.module_id.toUpperCase()} // {SKILL_LABELS[action.required_skill] ?? action.required_skill}
                       </span>
-                      <h3 className="mt-0.5 text-sm font-bold text-[#E2E8F0]">
+                      <h3 className="mt-0.5 font-display text-sm font-bold text-[#1E242B]">
                         {action.name}
                       </h3>
                     </div>
 
                     {isDone ? (
-                      <span className="shrink-0 border border-[#10B981] bg-[#10B981]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#10B981]">
-                        [ DONE ]
+                      <span className="shrink-0 border border-[#15803D] bg-[#15803D] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#F9F8F4]">
+                        [DONE]
                       </span>
                     ) : validation.ok ? (
-                      <span className="shrink-0 border border-[#0D9488] bg-[#0D9488]/15 px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#0D9488]">
-                        [ RDY ]
+                      <span className="shrink-0 border border-[#1D4ED8] bg-[#F9F8F4] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1D4ED8]">
+                        [RDY]
                       </span>
                     ) : (
-                      <span className="shrink-0 border border-[#262B34] px-1.5 py-0.5 font-mono text-[10px] text-[#64748B]">
-                        [ LOCK ]
+                      <span className="shrink-0 border border-[#1E242B]/30 bg-[#EAE6DC] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#525866]">
+                        [LOCK]
                       </span>
                     )}
                   </div>
 
                   {/* Cost Strip */}
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-[#CBD5E1]">
-                    <span className="border border-[#262B34] bg-[#12151B] px-1.5 py-0.5">
+                  <div className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px] text-[#1E242B]">
+                    <span className="border border-[#1E242B]/30 bg-[#EAE6DC] px-1.5 py-0.5 font-semibold">
                       {action.duration_min}m
                     </span>
-                    <span className="border border-[#262B34] bg-[#12151B] px-1.5 py-0.5 text-[#F5A623]">
+                    <span className="border border-[#1E242B]/30 bg-[#EAE6DC] px-1.5 py-0.5 font-semibold text-[#1D4ED8]">
                       -{action.energy_cost}E
                     </span>
-                    <span className="border border-[#262B34] bg-[#12151B] px-1.5 py-0.5 text-[#0D9488]">
+                    <span className="border border-[#1E242B]/30 bg-[#EAE6DC] px-1.5 py-0.5 font-semibold text-[#15803D]">
                       -{action.battery_cost}B
                     </span>
-                    <span className="border border-[#262B34] bg-[#12151B] px-1.5 py-0.5 text-[#94A3B8]">
+                    <span className="border border-[#1E242B]/30 bg-[#EAE6DC] px-1.5 py-0.5 text-[#525866]">
                       -{oxyCost}O2
                     </span>
                     {action.id === 'comms_fix' && (
-                      <span className="border border-[#F5A623]/50 px-1.5 py-0.5 text-[10px] text-[#F5A623]">
+                      <span className="border border-[#B45309] px-1.5 py-0.5 text-[10px] font-bold text-[#B45309]">
                         OPT
                       </span>
                     )}
                     {action.exclusive_with?.length > 0 && (
-                      <span className="border border-[#F5A623]/50 px-1.5 py-0.5 text-[10px] text-[#F5A623]">
+                      <span className="border border-[#1D4ED8] px-1.5 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
                         ALT
                       </span>
                     )}
                   </div>
 
                   {partEntries.length > 0 && (
-                    <p className="mt-1.5 font-mono text-[10px] text-[#64748B]">
-                      REQ PART: {partEntries.map(([pId]) => getPartName(pId)).join(', ')} ·{' '}
+                    <p className="mt-1.5 font-mono text-[10px] text-[#525866]">
+                      PART: {partEntries.map(([pId]) => getPartName(pId)).join(', ')} ·{' '}
                       {getModuleName(action.module_id)}
                     </p>
                   )}
 
                   {!isDone && !validation.ok && (
-                    <p className="mt-1.5 font-sans text-xs text-[#F5A623]">
+                    <p className="mt-1.5 font-sans text-xs font-medium text-[#EA580C]">
                       {validation.messageTR}
                     </p>
                   )}
@@ -355,20 +359,20 @@ export default function CommandDeck({
                       onClick={() => onExecuteSingle(selectedBotId, action.id)}
                       className={`inline-flex flex-1 items-center justify-center gap-1 border px-2.5 py-1.5 font-mono text-[11px] font-bold tracking-wider transition ${
                         validation.ok
-                          ? 'border-[#10B981] bg-[#10B981]/15 text-[#10B981] hover:bg-[#10B981] hover:text-[#0A0C0F]'
-                          : 'border-[#262B34] bg-[#12151B] text-[#94A3B8] hover:border-[#EF4444] hover:text-[#EF4444]'
+                          ? 'border-[#15803D] bg-[#15803D] text-[#F9F8F4] hover:opacity-95'
+                          : 'border-[#1E242B]/40 bg-[#EAE6DC] text-[#525866] hover:border-[#EA580C] hover:text-[#EA580C]'
                       }`}
                     >
-                      <Play className="h-3 w-3" aria-hidden="true" />
+                      <Play className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                       EXEC
                     </button>
                     <button
                       type="button"
                       onClick={() => onAddToQueue(selectedBotId, action.id)}
-                      className="inline-flex items-center justify-center gap-1 border border-[#262B34] bg-[#12151B] px-2.5 py-1.5 font-mono text-[11px] font-semibold text-[#CBD5E1] transition hover:border-[#F5A623] hover:text-[#F5A623]"
+                      className="inline-flex items-center justify-center gap-1 border border-[#1E242B] bg-[#F9F8F4] px-2.5 py-1.5 font-mono text-[11px] font-bold text-[#1E242B] transition hover:bg-[#1D4ED8] hover:border-[#1D4ED8] hover:text-[#F9F8F4]"
                       title="Plan kuyruğuna ekle"
                     >
-                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      <Plus className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                       QUEUE
                     </button>
                   </div>
@@ -380,9 +384,9 @@ export default function CommandDeck({
       </div>
 
       {/* 4. Plan Queue & Live Preview */}
-      <div className="border border-[#262B34] bg-[#0A0C0F] p-3">
+      <div className="border border-[#1E242B] bg-[#F9F8F4] p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+          <h3 className="font-mono text-xs font-bold tracking-wider text-[#1E242B]">
             [ EXECUTION QUEUE // {queue.length} STEPS ]
           </h3>
           {queue.length > 0 && (
@@ -390,25 +394,25 @@ export default function CommandDeck({
               <button
                 type="button"
                 onClick={onExecuteNextInQueue}
-                className="inline-flex items-center gap-1 border border-[#F5A623] bg-[#F5A623]/15 px-2.5 py-1 font-bold text-[#F5A623] hover:bg-[#F5A623] hover:text-[#0A0C0F]"
+                className="inline-flex items-center gap-1 border border-[#1D4ED8] bg-[#1D4ED8] px-2.5 py-1 font-bold text-[#F9F8F4] hover:opacity-95"
               >
-                <Play className="h-3 w-3" aria-hidden="true" />
+                <Play className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                 STEP NEXT
               </button>
               <button
                 type="button"
                 onClick={onExecuteAllQueue}
-                className="inline-flex items-center gap-1 border border-[#10B981] bg-[#10B981]/15 px-2.5 py-1 font-bold text-[#10B981] hover:bg-[#10B981] hover:text-[#0A0C0F]"
+                className="inline-flex items-center gap-1 border border-[#15803D] bg-[#15803D] px-2.5 py-1 font-bold text-[#F9F8F4] hover:opacity-95"
               >
-                <FastForward className="h-3 w-3" aria-hidden="true" />
+                <FastForward className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                 RUN ALL
               </button>
               <button
                 type="button"
                 onClick={onClearQueue}
-                className="inline-flex items-center gap-1 border border-[#262B34] bg-[#12151B] px-2 py-1 text-[#94A3B8] hover:border-[#EF4444] hover:text-[#EF4444]"
+                className="inline-flex items-center gap-1 border border-[#1E242B] bg-[#EAE6DC] px-2 py-1 font-bold text-[#1E242B] hover:border-[#EA580C] hover:text-[#EA580C]"
               >
-                <Trash2 className="h-3 w-3" aria-hidden="true" />
+                <Trash2 className="h-3 w-3" strokeWidth={1.5} aria-hidden="true" />
                 CLR
               </button>
             </div>
@@ -416,7 +420,7 @@ export default function CommandDeck({
         </div>
 
         {queue.length === 0 ? (
-          <p className="mt-2 font-mono text-xs text-[#64748B]">
+          <p className="mt-2 font-mono text-xs text-[#525866]">
             // QUEUE EMPTY — Görev kartlarından [ + QUEUE ] veya NOVA panelinden adım ekleyerek çok adımlı planı önceden simüle edin.
           </p>
         ) : (
@@ -425,14 +429,14 @@ export default function CommandDeck({
               <div
                 className={`flex flex-wrap items-center justify-between gap-2 border px-3 py-2 font-mono text-xs ${
                   queuePreview.ok
-                    ? 'border-[#10B981]/60 bg-[#10B981]/10 text-[#E2E8F0]'
-                    : 'border-[#EF4444] bg-[#EF4444]/15 text-[#E2E8F0]'
+                    ? 'border-[#15803D] bg-[#15803D]/10 text-[#1E242B]'
+                    : 'border-[#EA580C] bg-[#EA580C]/10 text-[#1E242B]'
                 }`}
               >
-                <span>
+                <span className="font-bold">
                   {queuePreview.ok
-                    ? '[ PLAN VALID ]'
-                    : `[ STEP #${queuePreview.firstErrorIndex + 1} FAULT ] ${queuePreview.firstError?.messageTR}`}
+                    ? '[PLAN VALID]'
+                    : `[STEP #${queuePreview.firstErrorIndex + 1} FAULT] ${queuePreview.firstError?.messageTR}`}
                 </span>
                 <span>
                   +{queuePreview.totalDeltas.duration_min}m | {queuePreview.totalDeltas.energy}E |{' '}
@@ -441,7 +445,7 @@ export default function CommandDeck({
               </div>
             )}
 
-            <ol className="divide-y divide-[#262B34] border border-[#262B34]">
+            <ol className="divide-y divide-[#1E242B]/20 border border-[#1E242B]">
               {queue.map((cmd, idx) => {
                 const step = queuePreview?.steps[idx];
                 const act = state.repair_actions.find((a) => a.id === cmd.action_id);
@@ -451,15 +455,15 @@ export default function CommandDeck({
                   <li
                     key={`${cmd.bot_id}-${cmd.action_id}-${idx}`}
                     className={`flex items-center justify-between gap-2 px-3 py-2 font-mono text-xs ${
-                      isInvalidStep ? 'bg-[#EF4444]/10' : 'bg-[#12151B]'
+                      isInvalidStep ? 'bg-[#EA580C]/10' : 'bg-[#EAE6DC]/50'
                     }`}
                   >
                     <div className="flex items-center gap-2">
-                      <span className="text-[#64748B]">0{idx + 1}</span>
-                      <span className="border border-[#F5A623]/50 px-1.5 py-0.5 font-bold text-[#F5A623]">
+                      <span className="text-[#525866]">0{idx + 1}</span>
+                      <span className="border border-[#1E242B] bg-[#F9F8F4] px-1.5 py-0.5 font-bold text-[#1D4ED8]">
                         {cmd.bot_id.toUpperCase()}
                       </span>
-                      <span className="font-sans text-xs font-medium text-[#E2E8F0]">
+                      <span className="font-sans text-xs font-semibold text-[#1E242B]">
                         {act?.name ?? cmd.action_id}
                       </span>
                     </div>
@@ -467,9 +471,9 @@ export default function CommandDeck({
                       type="button"
                       onClick={() => onRemoveFromQueue(idx)}
                       aria-label={`Adım ${idx + 1} kaldır`}
-                      className="text-[#64748B] hover:text-[#EF4444]"
+                      className="text-[#525866] hover:text-[#EA580C]"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} aria-hidden="true" />
                     </button>
                   </li>
                 );

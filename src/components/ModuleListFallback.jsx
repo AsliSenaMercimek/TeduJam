@@ -1,30 +1,30 @@
 const STATUS_META = {
   critical: {
     code: '[CRITICAL]',
-    badgeClass: 'border-[#EF4444] bg-[#EF4444]/15 text-[#EF4444]',
-    barClass: 'bg-[#EF4444]',
+    badgeClass: 'border-[#EA580C] bg-[#EA580C]/15 text-[#EA580C]',
+    barClass: 'bg-[#EA580C]',
   },
   blocked: {
-    code: '[BLOCKED]',
-    badgeClass: 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]',
-    barClass: 'bg-[#F5A623]',
+    code: '[LOCKED]',
+    badgeClass: 'border-[#EA580C] bg-[#F9F8F4] text-[#EA580C]',
+    barClass: 'bg-[#EA580C]',
   },
   degraded: {
     code: '[DEGRADED]',
-    badgeClass: 'border-[#F5A623] bg-[#F5A623]/15 text-[#F5A623]',
-    barClass: 'bg-[#F5A623]',
+    badgeClass: 'border-[#B45309] bg-[#F9F8F4] text-[#B45309]',
+    barClass: 'bg-[#B45309]',
   },
   nominal: {
     code: '[NOMINAL]',
-    badgeClass: 'border-[#10B981] bg-[#10B981]/15 text-[#10B981]',
-    barClass: 'bg-[#10B981]',
+    badgeClass: 'border-[#15803D] bg-[#15803D] text-[#F9F8F4]',
+    barClass: 'bg-[#15803D]',
   },
 };
 
 const SYS_CODE = {
-  power: 'SYS-PWR',
-  life: 'SYS-LIFE',
-  attitude: 'SYS-ATT',
+  power: 'PWR-DIST',
+  life: 'LIFE-SUPP',
+  attitude: 'ATT-PROP',
   dock: 'DOCK-LOCK',
   comms: 'SYS-COMMS',
   hab: 'HAB-CORE',
@@ -46,14 +46,14 @@ export default function ModuleListFallback({
   return (
     <section
       aria-label="İstasyon Modülleri Erişilebilir Liste"
-      className="tac-panel p-4"
+      className="bp-panel p-4"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#262B34] pb-2">
-        <span className="font-mono text-xs font-bold tracking-wider text-[#E2E8F0]">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#1E242B] pb-2">
+        <span className="font-mono text-xs font-bold tracking-wider text-[#1E242B]">
           [ SYSTEM TELEMETRY MATRIX // 6 MODULES ]
         </span>
         {fallbackReason && (
-          <span className="font-mono text-[11px] text-[#64748B]">
+          <span className="font-mono text-[11px] text-[#525866]">
             {fallbackReason}
           </span>
         )}
@@ -72,16 +72,16 @@ export default function ModuleListFallback({
               onClick={() => onModuleSelect(mod.id)}
               className={`flex flex-col justify-between border p-3.5 text-left font-mono transition ${
                 isSelected
-                  ? 'border-[#F5A623] bg-[#181C24]'
-                  : 'border-[#262B34] bg-[#0A0C0F] hover:border-[#64748B]'
+                  ? 'border-2 border-[#1D4ED8] bg-[#F9F8F4]'
+                  : 'border-[#1E242B] bg-[#F9F8F4]/80 hover:bg-[#F9F8F4]'
               }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="block text-[10px] tracking-widest text-[#64748B]">
+                  <span className="block text-[10px] font-bold tracking-widest text-[#1D4ED8]">
                     {SYS_CODE[mod.id] ?? mod.id.toUpperCase()}
                   </span>
-                  <span className="font-sans text-sm font-bold text-[#E2E8F0]">
+                  <span className="font-sans text-sm font-bold text-[#1E242B]">
                     {mod.name}
                   </span>
                 </div>
@@ -93,11 +93,11 @@ export default function ModuleListFallback({
               </div>
 
               <div className="mt-3 space-y-1.5 text-xs">
-                <div className="flex items-center justify-between text-[#CBD5E1]">
+                <div className="flex items-center justify-between text-[#525866]">
                   <span>INT: {mod.health_percent}%</span>
-                  <span className="font-bold">{formatReading(mod)}</span>
+                  <span className="font-bold text-[#1E242B]">{formatReading(mod)}</span>
                 </div>
-                <div className="h-1.5 w-full bg-[#12151B] ring-1 ring-[#262B34]">
+                <div className="h-2 w-full border border-[#1E242B] bg-[#EAE6DC]">
                   <div
                     className={`h-full transition-all duration-300 ${meta.barClass}`}
                     style={{ width: `${mod.health_percent}%` }}

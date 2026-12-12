@@ -17,7 +17,7 @@ const STEPS = [
     title: 'Arızanın Kök Nedenini Veriden Bulun',
     icon: Activity,
     body: '3D Aurora-26 istasyonundaki odalara (veya klavye listesine) tıklayarak sensör grafiklerini ve sistem olay kayıtlarını inceleyin. 21:40 UTC güç hattı kaydı diğer arızaların başlangıcını işaret eder.',
-    tip: 'Durumlar her zaman ikon + metinle gösterilir (⛔ Kritik, 🔒 Kilitli, ⚠️ Zayıf, ✓ Nominal).',
+    tip: 'Durumlar her zaman etiket + metinle gösterilir ([CRITICAL], [LOCKED], [DEGRADED], [NOMINAL]).',
   },
   {
     id: 'command',
