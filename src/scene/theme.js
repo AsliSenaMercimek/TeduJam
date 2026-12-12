@@ -1,0 +1,179 @@
+/**
+ * Aurora-26 3D Sahne Tema ve Konum Tanımları
+ *
+ * Mimari Kural: src/scene/* dosyaları simülasyon motorunu bilmez.
+ * Kırmızı uyarı rengi kesinlikle kritik modül uyarıları için ayrılmıştır;
+ * Noel dekorasyonu daha koyu ve düşük kontrastlı ayrı tonlar kullanır.
+ */
+
+export const STATUS_THEME = {
+  critical: {
+    id: 'critical',
+    labelTR: 'KRİTİK',
+    icon: '⛔',
+    colorHex: 0xff3b3b,
+    emissiveHex: 0xdc2626,
+    ringHex: 0xff4d4d,
+    cssColor: '#ff4d4d',
+    badgeBg: 'rgba(127, 29, 29, 0.94)',
+    badgeBorder: '#ff4d4d',
+    badgeText: '#ffffff',
+    pulseSpeed: 4.2,
+    pulseIntensity: 1.0,
+  },
+  blocked: {
+    id: 'blocked',
+    labelTR: 'KİLİTLİ',
+    icon: '🔒',
+    colorHex: 0xf97316,
+    emissiveHex: 0xc2410c,
+    ringHex: 0xfb923c,
+    cssColor: '#fb923c',
+    badgeBg: 'rgba(124, 45, 18, 0.94)',
+    badgeBorder: '#fb923c',
+    badgeText: '#ffffff',
+    pulseSpeed: 2.2,
+    pulseIntensity: 0.65,
+  },
+  degraded: {
+    id: 'degraded',
+    labelTR: 'ZAYIF',
+    icon: '⚠️',
+    colorHex: 0xfacc15,
+    emissiveHex: 0xa16207,
+    ringHex: 0xfde047,
+    cssColor: '#fde047',
+    badgeBg: 'rgba(113, 63, 18, 0.94)',
+    badgeBorder: '#fde047',
+    badgeText: '#fef9c3',
+    pulseSpeed: 1.5,
+    pulseIntensity: 0.4,
+  },
+  nominal: {
+    id: 'nominal',
+    labelTR: 'NOMİNAL',
+    icon: '✓',
+    colorHex: 0x22c55e,
+    emissiveHex: 0x15803d,
+    ringHex: 0x4ade80,
+    cssColor: '#4ade80',
+    badgeBg: 'rgba(20, 83, 45, 0.92)',
+    badgeBorder: '#4ade80',
+    badgeText: '#ffffff',
+    pulseSpeed: 0,
+    pulseIntensity: 0,
+  },
+};
+
+export const SCENE_PALETTE = {
+  // Derin uzay arka planı
+  background: 0x060c1d,
+  fog: 0x060c1d,
+
+  // İstasyon gövde malzemeleri
+  hullLight: 0xdbe6f3,
+  hullMid: 0x94a3b8,
+  hullDark: 0x1e293b,
+  hullFrame: 0x334155,
+  corridorTube: 0x475569,
+  corridorRing: 0x64748b,
+  solarPanel: 0x172554,
+  solarGrid: 0x3b82f6,
+  glassTint: 0x38bdf8,
+
+  // Seçim ve hover vurguları
+  selectedRing: 0x38bdf8,
+  hoverRing: 0xe2e8f0,
+
+  // Noel atmosferi (uyarı kırmızısından bilinçli olarak ayrılmış, yumuşak tonlar)
+  festiveCrimson: 0x8f242c,
+  festivePine: 0x1e5631,
+  festiveGold: 0xeab308,
+  festiveWarmWhite: 0xfef3c7,
+  auroraTeal: 0x2dd4bf,
+  auroraViolet: 0x818cf8,
+
+  // Sahne ışıklandırması
+  ambientLight: 0xbcd4f5,
+  hemiSky: 0xdbeafe,
+  hemiGround: 0x0f172a,
+  keyLight: 0xfff8eb,
+  rimLight: 0x60a5fa,
+};
+
+/**
+ * 6 istasyon modülünün izometrik kamera açısından (16, 15, 16)
+ * birbirini örtmeden okunaklı dizilimi.
+ */
+export const MODULE_LAYOUT = {
+  hab: {
+    id: 'hab',
+    defaultName: 'Yaşam alanı',
+    position: [0, 0, 0],
+    radius: 1.55,
+    labelHeight: 2.2,
+  },
+  power: {
+    id: 'power',
+    defaultName: 'Güç dağıtımı',
+    position: [-4.2, 0, -0.6],
+    radius: 1.35,
+    labelHeight: 2.15,
+  },
+  comms: {
+    id: 'comms',
+    defaultName: 'İletişim',
+    position: [-0.6, 0, -4.2],
+    radius: 1.25,
+    labelHeight: 2.7,
+  },
+  life: {
+    id: 'life',
+    defaultName: 'Yaşam destek',
+    position: [4.2, 0, -0.6],
+    radius: 1.35,
+    labelHeight: 2.15,
+  },
+  attitude: {
+    id: 'attitude',
+    defaultName: 'Yönelim ve itki kontrolü',
+    position: [-0.6, 0, 4.2],
+    radius: 1.3,
+    labelHeight: 2.1,
+  },
+  dock: {
+    id: 'dock',
+    defaultName: 'Kapsül ayrılış kilidi',
+    position: [3.7, 0, 3.7],
+    radius: 1.4,
+    labelHeight: 2.25,
+  },
+};
+
+export const CORRIDOR_LINKS = [
+  ['hab', 'power'],
+  ['hab', 'comms'],
+  ['hab', 'life'],
+  ['hab', 'attitude'],
+  ['attitude', 'dock'],
+  ['life', 'dock'],
+];
+
+export function getStatusTheme(status) {
+  return STATUS_THEME[status] || STATUS_THEME.nominal;
+}
+
+/**
+ * state.modules dizi veya sözlük (map) formatında gelse de güvenli şekilde diziye çevirir.
+ */
+export function normalizeModules(modules) {
+  if (!modules) return [];
+  if (Array.isArray(modules)) return modules;
+  if (typeof modules === 'object') {
+    return Object.entries(modules).map(([id, mod]) => ({
+      id,
+      ...mod,
+    }));
+  }
+  return [];
+}
