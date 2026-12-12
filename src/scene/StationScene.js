@@ -3,6 +3,7 @@ import { createStationModules } from './modules.js';
 import { createStationBots } from './bots.js';
 import { createReturnCapsule } from './capsule.js';
 import { createSpaceEnvironment } from './environment.js';
+import { createCrewFigures } from './crew.js';
 import { SCENE_PALETTE } from './theme.js';
 
 /**
@@ -82,13 +83,15 @@ export class StationScene {
     });
     this.scene.add(this.stationModules.root);
 
-    // Issue #5 alt sistemleri: uzay/Noel ortamı, 3 micro-bot ve dönüş kapsülü
+    // Alt sistemler: uzay/Noel ortamı, 3 micro-bot, 4 astronot ve dönüş kapsülü
     this.subsystems = [];
     this.environment = createSpaceEnvironment();
     this.bots = createStationBots({ labelLayer: this.labelLayer });
+    this.crew = createCrewFigures();
     this.capsule = createReturnCapsule();
     this.registerSubsystem(this.environment);
     this.registerSubsystem(this.bots);
+    this.registerSubsystem(this.crew);
     this.registerSubsystem(this.capsule);
 
     // 6. Raycaster & Etkileşim
@@ -148,12 +151,24 @@ export class StationScene {
 
     this._onPointerUp = (event) => {
       if (this.disposed) return;
+      if (event.button === 2) return; // sağ tık contextmenu'da işlenir
       const dx = event.clientX - this._pointerDownPos.x;
       const dy = event.clientY - this._pointerDownPos.y;
       if (dx * dx + dy * dy > 36) return; // sürükleme ise tıklama sayma
 
       const moduleId = this._pickModule(event);
       if (moduleId) {
+        this.onModuleSelect(moduleId);
+      }
+    };
+
+    // Sağ tık: aktif robotu köprülerden geçirerek seçili modüle yürüt
+    this._onContextMenu = (event) => {
+      if (this.disposed) return;
+      const moduleId = this._pickModule(event);
+      if (moduleId) {
+        event.preventDefault();
+        this.bots.walkActiveBotToModule(moduleId);
         this.onModuleSelect(moduleId);
       }
     };
@@ -208,6 +223,7 @@ export class StationScene {
     canvas.addEventListener('pointermove', this._onPointerMove);
     canvas.addEventListener('pointerdown', this._onPointerDown);
     canvas.addEventListener('pointerup', this._onPointerUp);
+    canvas.addEventListener('contextmenu', this._onContextMenu);
     canvas.addEventListener('pointerleave', this._onPointerLeave);
     canvas.addEventListener('webglcontextlost', this._onWebGLContextLost, false);
     window.addEventListener('resize', this._onWindowResize);
@@ -388,7 +404,7 @@ export class StationScene {
 
     const { width, height } = this._getSize();
     this.stationModules.updateLabelPositions(this.camera, width, height);
-    this.bots.updateOverlayPositions(this.camera, width, height);
+    this.bots.updateOverlayPositions(this.camera, width, height, this.reducedMotion);
   }
 
   dispose() {
@@ -404,6 +420,7 @@ export class StationScene {
     canvas.removeEventListener('pointermove', this._onPointerMove);
     canvas.removeEventListener('pointerdown', this._onPointerDown);
     canvas.removeEventListener('pointerup', this._onPointerUp);
+    canvas.removeEventListener('contextmenu', this._onContextMenu);
     canvas.removeEventListener('pointerleave', this._onPointerLeave);
     canvas.removeEventListener('webglcontextlost', this._onWebGLContextLost, false);
     window.removeEventListener('resize', this._onWindowResize);

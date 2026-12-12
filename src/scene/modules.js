@@ -103,12 +103,28 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
     })
   );
 
-  // Koridorları inşa et
+  // Koridorları inşa et (+ güç nominal olunca canlanan enerji akış hatları)
   const corridorGroup = new THREE.Group();
   corridorGroup.name = 'StationCorridors';
   const ringGeoShared = trackGeo(new THREE.TorusGeometry(0.32, 0.055, 8, 16));
+  const conduitMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0x1e293b,
+      transparent: true,
+      opacity: 0.55,
+    })
+  );
+  const energyPulseMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0,
+    })
+  );
+  const energyPulseGeo = trackGeo(new THREE.SphereGeometry(0.11, 8, 6));
+  const corridorConduits = [];
 
-  CORRIDOR_LINKS.forEach(([fromId, toId]) => {
+  CORRIDOR_LINKS.forEach(([fromId, toId], linkIdx) => {
     const fromCfg = MODULE_LAYOUT[fromId];
     const toCfg = MODULE_LAYOUT[toId];
     if (!fromCfg || !toCfg) return;
@@ -132,6 +148,24 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
     deckMesh.lookAt(end.x, 0.68, end.z);
     corridorGroup.add(deckMesh);
 
+    // Merkez enerji iletim şeridi + akan enerji nabzı
+    const railGeo = trackGeo(new THREE.BoxGeometry(0.12, 0.03, length * 0.92));
+    const railMesh = new THREE.Mesh(railGeo, conduitMat);
+    railMesh.position.copy(start).add(end).multiplyScalar(0.5);
+    railMesh.position.y = 0.725;
+    railMesh.lookAt(end.x, 0.725, end.z);
+    corridorGroup.add(railMesh);
+
+    const pulseOrb = new THREE.Mesh(energyPulseGeo, energyPulseMat);
+    pulseOrb.visible = false;
+    corridorGroup.add(pulseOrb);
+    corridorConduits.push({
+      start: new THREE.Vector3(start.x, 0.78, start.z),
+      end: new THREE.Vector3(end.x, 0.78, end.z),
+      orb: pulseOrb,
+      phase: linkIdx * 0.27,
+    });
+
     // Koridor boyunca 2 basınç halkası
     [0.32, 0.68].forEach((t) => {
       const ring = new THREE.Mesh(ringGeoShared, corridorRingMat);
@@ -141,6 +175,16 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
     });
   });
   root.add(corridorGroup);
+
+  // Kritik odalardan çıkan küçük fiziksel arıza kıvılcımları için paylaşılan geometri
+  const faultSparkGeo = trackGeo(new THREE.OctahedronGeometry(0.065, 0));
+  const faultSparkMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xff6b35,
+      transparent: true,
+      opacity: 0.9,
+    })
+  );
 
   // Her modüle özgü prosedürel mimari parçalar
   function buildModuleArchitecture(id, group, statusMat) {
@@ -439,6 +483,19 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
       labelLayer.appendChild(labelEl);
     }
 
+    // Kritik durum kıvılcımları (yalnızca status === 'critical' iken görünür)
+    const faultSparks = [];
+    for (let s = 0; s < 3; s++) {
+      const sp = new THREE.Mesh(faultSparkGeo, faultSparkMat);
+      sp.visible = false;
+      group.add(sp);
+      faultSparks.push({
+        mesh: sp,
+        angleOffset: (s / 3) * Math.PI * 2,
+        speed: 0.9 + s * 0.25,
+      });
+    }
+
     root.add(group);
     moduleEntries.set(cfg.id, {
       id: cfg.id,
@@ -459,6 +516,7 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
       selectRing,
       selectRingMat,
       animatedParts,
+      faultSparks,
       labelEl,
       nominalFlashTimer: 0,
     });
@@ -548,6 +606,31 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
   }
 
   function update(elapsedSec, reducedMotion, deltaSec = 0.016) {
+    const powerNominal = moduleEntries.get('power')?.status === 'nominal';
+
+    // Koridor enerji akışı (Güç nominal olunca kablolar aydınlanır ve enerji nabzı akar)
+    if (powerNominal) {
+      conduitMat.color.setHex(0x2dd4bf);
+      conduitMat.opacity = 0.85;
+      energyPulseMat.opacity = reducedMotion ? 0 : 0.9;
+      corridorConduits.forEach((c) => {
+        if (reducedMotion) {
+          c.orb.visible = false;
+        } else {
+          c.orb.visible = true;
+          const t = (elapsedSec * 0.55 + c.phase) % 1;
+          c.orb.position.lerpVectors(c.start, c.end, t);
+        }
+      });
+    } else {
+      conduitMat.color.setHex(0x1e293b);
+      conduitMat.opacity = 0.45;
+      energyPulseMat.opacity = 0;
+      corridorConduits.forEach((c) => {
+        c.orb.visible = false;
+      });
+    }
+
     moduleEntries.forEach((entry) => {
       const theme = getStatusTheme(entry.status);
       const isSelected = entry.id === selectedId;
@@ -555,6 +638,26 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
 
       if (entry.nominalFlashTimer > 0) {
         entry.nominalFlashTimer = Math.max(0, entry.nominalFlashTimer - deltaSec);
+      }
+
+      // Kritik modüllerden yükselen arıza kıvılcımları
+      if (entry.status === 'critical' && !reducedMotion) {
+        entry.faultSparks.forEach((sp, idx) => {
+          sp.mesh.visible = true;
+          const cycle = (elapsedSec * sp.speed + idx * 0.33) % 1;
+          const ang = sp.angleOffset + elapsedSec * 1.4;
+          const r = 0.35 + cycle * 0.48;
+          sp.mesh.position.set(
+            Math.cos(ang) * r,
+            1.15 + cycle * 0.95,
+            Math.sin(ang) * r
+          );
+          sp.mesh.scale.setScalar(Math.max(0.1, 1 - cycle));
+        });
+      } else {
+        entry.faultSparks.forEach((sp) => {
+          sp.mesh.visible = false;
+        });
       }
 
       // Durum ışığı & nabız halkası

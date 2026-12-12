@@ -7,12 +7,24 @@ import {
   HelpCircle,
   Info,
   List,
+  Maximize2,
+  Minimize2,
   Sparkles,
   Square,
   Terminal,
   Users,
+  Volume2,
+  VolumeX,
   X,
 } from 'lucide-react';
+import {
+  playBotSelectSound,
+  playErrorSound,
+  playLaunchSound,
+  playNominalChime,
+  playRepairSound,
+  setSoundMuted,
+} from './utils/soundFx.js';
 import {
   createInitialState,
   executeCommand,
@@ -260,6 +272,8 @@ export default function App() {
   const [webglFallbackReason, setWebglFallbackReason] = useState(null);
   const [activeSideTab, setActiveSideTab] = useState('module');
   const [proximityModuleId, setProximityModuleId] = useState('hab');
+  const [wideScene, setWideScene] = useState(false);
+  const [soundMuted, setSoundMutedState] = useState(false);
   const [tutorialOpen, setTutorialOpen] = useState(() => {
     try {
       return !window.sessionStorage.getItem('aurora26_tutorial_seen_v1');
@@ -289,6 +303,45 @@ export default function App() {
       active = false;
     };
   }, []);
+
+  // Prosedürel Web Audio ses geri bildirimleri (saf yan etki; sessiz moda saygılı)
+  const toggleSound = () => {
+    setSoundMutedState((prev) => {
+      const next = !prev;
+      setSoundMuted(next);
+      return next;
+    });
+  };
+
+  const botSoundInitRef = useRef(false);
+  useEffect(() => {
+    if (!botSoundInitRef.current) {
+      botSoundInitRef.current = true;
+      return;
+    }
+    playBotSelectSound();
+  }, [ctrl.selectedBotId]);
+
+  useEffect(() => {
+    if (!ctrl.lastEvent) return;
+    if (ctrl.lastEvent.type === 'command') {
+      playRepairSound();
+      const becameNominal = Object.values(
+        ctrl.lastEvent.log?.module_updates || {}
+      ).includes('nominal');
+      if (becameNominal) {
+        setTimeout(() => playNominalChime(), 220);
+      }
+    } else if (ctrl.lastEvent.type === 'launch') {
+      playLaunchSound();
+    }
+  }, [ctrl.lastEvent]);
+
+  useEffect(() => {
+    if (ctrl.toast?.kind === 'error') {
+      playErrorSound();
+    }
+  }, [ctrl.toast]);
 
   // Kısa titreşim/toast otomatik temizleme
   useEffect(() => {
@@ -591,127 +644,198 @@ export default function App() {
 
       {/* Ana Görev Kontrol Izgarası */}
       <main className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-12">
-        {/* Sol 8 Sütun: 3D İstasyon Sahnesi / Erişilebilir Liste + Komuta Güvertesi */}
-        <div className="space-y-4 lg:col-span-8">
-          <div className="space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-semibold uppercase tracking-wider text-frost-200">
-                  Aurora-26 İstasyon Görünümü
-                </span>
-                {demoRunning && (
-                  <button
-                    type="button"
-                    onClick={() => setDemoRunning(false)}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-aurora-emerald bg-aurora-emerald/15 px-3 py-0.5 text-sm font-semibold text-aurora-emerald hover:bg-aurora-emerald/25"
-                  >
-                    <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                    Demo Oynatılıyor (Shift+P ile durdur)
-                  </button>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
+        {/* 3D İstasyon Sahnesi / Erişilebilir Liste (Normalde 8 sütun, Geniş Sahne modunda 12 sütun) */}
+        <section
+          aria-label="Aurora-26 İstasyon Sahnesi"
+          className={`space-y-2 ${wideScene ? 'lg:col-span-12' : 'lg:col-span-8'}`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold uppercase tracking-wider text-frost-200">
+                Aurora-26 İstasyon Görünümü
+              </span>
+              {demoRunning && (
                 <button
                   type="button"
-                  onClick={() => setTutorialOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-space-700 bg-space-900 px-2.5 py-1 text-sm font-medium text-frost-200 transition hover:border-aurora-gold hover:text-frost-50"
-                  title="Kısa görev turunu aç"
+                  onClick={() => setDemoRunning(false)}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-aurora-emerald bg-aurora-emerald/15 px-3 py-0.5 text-sm font-semibold text-aurora-emerald hover:bg-aurora-emerald/25"
                 >
-                  <HelpCircle className="h-4 w-4 text-aurora-gold" aria-hidden="true" />
-                  Görev Turu
+                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                  Demo Oynatılıyor (Shift+P ile durdur)
                 </button>
-
-                <div className="inline-flex rounded-lg border border-space-700 bg-space-900 p-0.5 text-sm">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('3d')}
-                    disabled={Boolean(webglFallbackReason)}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
-                      viewMode === '3d' && !webglFallbackReason
-                        ? 'bg-aurora-gold text-space-950'
-                        : 'text-frost-200 hover:text-frost-50 disabled:opacity-40'
-                    }`}
-                  >
-                    <Box className="h-4 w-4" aria-hidden="true" />
-                    3D Sahne
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('list')}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
-                      viewMode === 'list' || Boolean(webglFallbackReason)
-                        ? 'bg-aurora-gold text-space-950'
-                        : 'text-frost-200 hover:text-frost-50'
-                    }`}
-                  >
-                    <List className="h-4 w-4" aria-hidden="true" />
-                    Liste Modu
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
 
-            {viewMode === '3d' && !webglFallbackReason ? (
-              <SceneCanvas
-                state={ctrl.sim}
-                selectedModuleId={ctrl.selectedModuleId}
-                selectedBotId={ctrl.selectedBotId}
-                lastEvent={ctrl.lastEvent}
-                proximityPrompt={proximityPrompt}
-                keyboardEnabled={!modalBlockingControls}
-                onModuleSelect={handleSelectModule}
-                onProximityChange={handleProximityChange}
-                onInteract={handleProximityInteract}
-                onWebGLFallback={(reason) =>
-                  setWebglFallbackReason(`WebGL kullanılamıyor (${reason})`)
-                }
-                className="h-[420px]"
-                fallback={
-                  <ModuleListFallback
-                    modules={ctrl.sim.modules}
-                    selectedModuleId={ctrl.selectedModuleId}
-                    onModuleSelect={handleSelectModule}
-                    fallbackReason="WebGL desteklenmediği için 2B erişilebilir moda geçildi"
-                  />
-                }
-              />
-            ) : (
-              <ModuleListFallback
-                modules={ctrl.sim.modules}
-                selectedModuleId={ctrl.selectedModuleId}
-                onModuleSelect={handleSelectModule}
-                fallbackReason={webglFallbackReason ?? 'Klavye & erişilebilir liste modu aktif'}
-              />
-            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleSound}
+                aria-pressed={!soundMuted}
+                className="inline-flex items-center gap-1 rounded-lg border border-space-700 bg-space-900 px-2.5 py-1 text-sm font-medium text-frost-200 transition hover:border-aurora-gold hover:text-frost-50"
+                title={soundMuted ? 'Ses efektlerini aç' : 'Ses efektlerini kapat'}
+              >
+                {soundMuted ? (
+                  <VolumeX className="h-4 w-4 text-frost-400" aria-hidden="true" />
+                ) : (
+                  <Volume2 className="h-4 w-4 text-aurora-emerald" aria-hidden="true" />
+                )}
+                <span>{soundMuted ? 'Sessiz' : 'Ses'}</span>
+              </button>
+
+              {viewMode === '3d' && !webglFallbackReason && (
+                <button
+                  type="button"
+                  onClick={() => setWideScene((prev) => !prev)}
+                  aria-pressed={wideScene}
+                  className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-sm font-medium transition ${
+                    wideScene
+                      ? 'border-aurora-gold bg-aurora-gold/20 text-aurora-gold'
+                      : 'border-space-700 bg-space-900 text-frost-200 hover:border-aurora-gold hover:text-frost-50'
+                  }`}
+                  title="3D oyun sahnesini genişlet / normale al"
+                >
+                  {wideScene ? (
+                    <Minimize2 className="h-4 w-4" aria-hidden="true" />
+                  ) : (
+                    <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>{wideScene ? 'Normal' : 'Geniş Sahne'}</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setTutorialOpen(true)}
+                className="inline-flex items-center gap-1 rounded-lg border border-space-700 bg-space-900 px-2.5 py-1 text-sm font-medium text-frost-200 transition hover:border-aurora-gold hover:text-frost-50"
+                title="Kısa görev turunu aç"
+              >
+                <HelpCircle className="h-4 w-4 text-aurora-gold" aria-hidden="true" />
+                Görev Turu
+              </button>
+
+              <div className="inline-flex rounded-lg border border-space-700 bg-space-900 p-0.5 text-sm">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('3d')}
+                  disabled={Boolean(webglFallbackReason)}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                    viewMode === '3d' && !webglFallbackReason
+                      ? 'bg-aurora-gold text-space-950'
+                      : 'text-frost-200 hover:text-frost-50 disabled:opacity-40'
+                  }`}
+                >
+                  <Box className="h-4 w-4" aria-hidden="true" />
+                  3D Sahne
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                    viewMode === 'list' || Boolean(webglFallbackReason)
+                      ? 'bg-aurora-gold text-space-950'
+                      : 'text-frost-200 hover:text-frost-50'
+                  }`}
+                >
+                  <List className="h-4 w-4" aria-hidden="true" />
+                  Liste Modu
+                </button>
+              </div>
+            </div>
           </div>
 
-          <CommandDeck
-            state={ctrl.sim}
-            missionAnalysis={missionAnalysis}
-            selectedBotId={ctrl.selectedBotId}
-            onSelectBot={(botId) => dispatch({ type: 'SELECT_BOT', botId })}
-            queue={ctrl.queue}
-            onAddToQueue={(botId, actionId) =>
-              dispatch({ type: 'ADD_TO_QUEUE', botId, actionId })
-            }
-            onRemoveFromQueue={(index) =>
-              dispatch({ type: 'REMOVE_FROM_QUEUE', index })
-            }
-            onClearQueue={() => dispatch({ type: 'CLEAR_QUEUE' })}
-            onExecuteSingle={(botId, actionId) =>
-              dispatch({ type: 'EXECUTE_SINGLE', botId, actionId })
-            }
-            onExecuteNextInQueue={() => dispatch({ type: 'EXECUTE_NEXT_QUEUE' })}
-            onExecuteAllQueue={() => dispatch({ type: 'EXECUTE_ALL_QUEUE' })}
-            hoveredCommand={hoveredCommand}
-            onHoverCommand={setHoveredCommand}
-            shakeActionId={ctrl.shakeActionId}
-            canUndo={ctrl.history.length > 0 && !ctrl.sim.mission.departed}
-            onUndo={() => dispatch({ type: 'UNDO' })}
-            onReset={handleReset}
-          />
-        </div>
+          {viewMode === '3d' && !webglFallbackReason ? (
+            <SceneCanvas
+              state={ctrl.sim}
+              selectedModuleId={ctrl.selectedModuleId}
+              selectedBotId={ctrl.selectedBotId}
+              lastEvent={ctrl.lastEvent}
+              proximityPrompt={proximityPrompt}
+              keyboardEnabled={!modalBlockingControls}
+              onModuleSelect={handleSelectModule}
+              onProximityChange={handleProximityChange}
+              onInteract={handleProximityInteract}
+              onWebGLFallback={(reason) =>
+                setWebglFallbackReason(`WebGL kullanılamıyor (${reason})`)
+              }
+              className={wideScene ? 'h-[min(68dvh,600px)]' : 'h-[420px]'}
+              fallback={
+                <ModuleListFallback
+                  modules={ctrl.sim.modules}
+                  selectedModuleId={ctrl.selectedModuleId}
+                  onModuleSelect={handleSelectModule}
+                  fallbackReason="WebGL desteklenmediği için 2B erişilebilir moda geçildi"
+                />
+              }
+            />
+          ) : (
+            <ModuleListFallback
+              modules={ctrl.sim.modules}
+              selectedModuleId={ctrl.selectedModuleId}
+              onModuleSelect={handleSelectModule}
+              fallbackReason={webglFallbackReason ?? 'Klavye & erişilebilir liste modu aktif'}
+            />
+          )}
+
+          {!wideScene && (
+            <div className="pt-2">
+              <CommandDeck
+                state={ctrl.sim}
+                missionAnalysis={missionAnalysis}
+                selectedBotId={ctrl.selectedBotId}
+                onSelectBot={(botId) => dispatch({ type: 'SELECT_BOT', botId })}
+                queue={ctrl.queue}
+                onAddToQueue={(botId, actionId) =>
+                  dispatch({ type: 'ADD_TO_QUEUE', botId, actionId })
+                }
+                onRemoveFromQueue={(index) =>
+                  dispatch({ type: 'REMOVE_FROM_QUEUE', index })
+                }
+                onClearQueue={() => dispatch({ type: 'CLEAR_QUEUE' })}
+                onExecuteSingle={(botId, actionId) =>
+                  dispatch({ type: 'EXECUTE_SINGLE', botId, actionId })
+                }
+                onExecuteNextInQueue={() => dispatch({ type: 'EXECUTE_NEXT_QUEUE' })}
+                onExecuteAllQueue={() => dispatch({ type: 'EXECUTE_ALL_QUEUE' })}
+                hoveredCommand={hoveredCommand}
+                onHoverCommand={setHoveredCommand}
+                shakeActionId={ctrl.shakeActionId}
+                canUndo={ctrl.history.length > 0 && !ctrl.sim.mission.departed}
+                onUndo={() => dispatch({ type: 'UNDO' })}
+                onReset={handleReset}
+              />
+            </div>
+          )}
+        </section>
+
+        {wideScene && (
+          <div className="lg:col-span-8">
+            <CommandDeck
+              state={ctrl.sim}
+              missionAnalysis={missionAnalysis}
+              selectedBotId={ctrl.selectedBotId}
+              onSelectBot={(botId) => dispatch({ type: 'SELECT_BOT', botId })}
+              queue={ctrl.queue}
+              onAddToQueue={(botId, actionId) =>
+                dispatch({ type: 'ADD_TO_QUEUE', botId, actionId })
+              }
+              onRemoveFromQueue={(index) =>
+                dispatch({ type: 'REMOVE_FROM_QUEUE', index })
+              }
+              onClearQueue={() => dispatch({ type: 'CLEAR_QUEUE' })}
+              onExecuteSingle={(botId, actionId) =>
+                dispatch({ type: 'EXECUTE_SINGLE', botId, actionId })
+              }
+              onExecuteNextInQueue={() => dispatch({ type: 'EXECUTE_NEXT_QUEUE' })}
+              onExecuteAllQueue={() => dispatch({ type: 'EXECUTE_ALL_QUEUE' })}
+              hoveredCommand={hoveredCommand}
+              onHoverCommand={setHoveredCommand}
+              shakeActionId={ctrl.shakeActionId}
+              canUndo={ctrl.history.length > 0 && !ctrl.sim.mission.departed}
+              onUndo={() => dispatch({ type: 'UNDO' })}
+              onReset={handleReset}
+            />
+          </div>
+        )}
 
         {/* Sağ 4 Sütun: Kalkış Kontrolü + Sekmeli Teşhis / NOVA / Mürettebat / Günlük */}
         <aside className="space-y-4 lg:col-span-4">

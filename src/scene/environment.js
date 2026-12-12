@@ -207,13 +207,24 @@ export function createSpaceEnvironment() {
     });
   });
 
+  let repairedProgress = 0; // 0..1 (nominal olan kritik modül oranı)
+
+  function updateState(state) {
+    if (!state?.modules) return;
+    const req = ['power', 'life', 'attitude', 'dock'];
+    const fixed = req.filter(
+      (id) => state.modules.find((m) => m.id === id)?.status === 'nominal'
+    ).length;
+    repairedProgress = fixed / req.length;
+  }
+
   function update(elapsedSec, deltaSec, reducedMotion) {
     if (reducedMotion) {
       // Hareket azaltma açıksa kar donar, aurora ve ışıklar sabit kalır
       snowPoints.visible = false;
-      auroraMat.opacity = 0.18;
+      auroraMat.opacity = 0.18 + repairedProgress * 0.1;
       garlandBulbs.forEach((b) => {
-        b.mat.opacity = 0.45;
+        b.mat.opacity = 0.38 + repairedProgress * 0.38;
       });
       return;
     }
@@ -223,7 +234,7 @@ export function createSpaceEnvironment() {
     // Dünya hafif dönüş + aurora salınımı
     earthMesh.rotation.y = elapsedSec * 0.03;
     auroraRing.rotation.z = elapsedSec * 0.12;
-    auroraMat.opacity = 0.18 + 0.08 * Math.sin(elapsedSec * 0.9);
+    auroraMat.opacity = 0.18 + repairedProgress * 0.12 + 0.08 * Math.sin(elapsedSec * 0.9);
 
     // Kar tanelerinin yumuşak inişi
     const posAttr = snowGeo.attributes.position;
@@ -241,9 +252,10 @@ export function createSpaceEnvironment() {
     }
     posAttr.needsUpdate = true;
 
-    // Noel ışık dizisi yumuşak parıltı (düşük kontrastlı)
+    // Noel ışık dizisi onarım ilerledikçe daha sıcak parlar (uyarıların gerisinde kalır)
+    const baseBoost = 0.24 + repairedProgress * 0.35;
     garlandBulbs.forEach((b) => {
-      b.mat.opacity = 0.36 + 0.34 * (0.5 + 0.5 * Math.sin(elapsedSec * 1.9 + b.phase));
+      b.mat.opacity = baseBoost + 0.3 * (0.5 + 0.5 * Math.sin(elapsedSec * 2.1 + b.phase));
     });
   }
 
@@ -254,6 +266,7 @@ export function createSpaceEnvironment() {
 
   return {
     root,
+    updateState,
     update,
     dispose,
   };

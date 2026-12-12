@@ -276,7 +276,7 @@ export default function SceneCanvas({
         </span>
       </div>
 
-      {/* Alt Sağ: Klavye Kontrol İpucu */}
+      {/* Alt Sağ: Klavye & Fare Kontrol İpucu */}
       <div
         className="pointer-events-none absolute right-3 bottom-3 z-20 hidden items-center gap-2 rounded-lg border border-slate-700/80 bg-slate-950/85 px-3 py-1.5 text-sm font-medium text-slate-200 backdrop-blur-sm md:flex"
         aria-hidden="true"
@@ -286,7 +286,7 @@ export default function SceneCanvas({
         </span>
         <span className="text-slate-600">·</span>
         <span>
-          <kbd className="font-mono font-bold text-amber-300">WASD/Ok</kbd> Hareket
+          <kbd className="font-mono font-bold text-amber-300">WASD/Sağ Tık</kbd> Yürü
         </span>
         <span className="text-slate-600">·</span>
         <span>
