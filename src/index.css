@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  /* Space Mission Control + Winter/Noel Palette */
+  --color-space-950: #060b18;
+  --color-space-900: #0c1428;
+  --color-space-800: #15213d;
+  --color-space-700: #1e2f54;
+  --color-frost-50: #f1f5fb;
+  --color-frost-200: #cbd6ea;
+  --color-frost-400: #8fa2c4;
+
+  /* Status Colors (strictly reserved for telemetry & alerts) */
+  --color-status-critical: #ff3b4e;
+  --color-status-blocked: #f97316;
+  --color-status-degraded: #eab308;
+  --color-status-nominal: #10b981;
+
+  /* Noel Accent Colors (distinct from alert red) */
+  --color-aurora-gold: #f5c542;
+  --color-aurora-emerald: #2dd4bf;
+  --color-festive-crimson: #9f1239;
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--color-space-950);
+    color: var(--color-frost-50);
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 0.9375rem; /* 15px >= 14px minimum */
+    line-height: 1.5;
+  }
+
+  button:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--color-aurora-gold);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
