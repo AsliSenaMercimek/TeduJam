@@ -1,13 +1,17 @@
-import { useEffect, useMemo, useReducer, useState } from 'react';
+import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import {
+  Activity,
   AlertTriangle,
-  CheckCircle2,
-  Info,
-  X,
-  Terminal,
   Box,
-  List,
+  CheckCircle2,
   HelpCircle,
+  Info,
+  List,
+  Sparkles,
+  Square,
+  Terminal,
+  Users,
+  X,
 } from 'lucide-react';
 import {
   createInitialState,
@@ -16,6 +20,7 @@ import {
   launchCapsule,
   analyzeMissionStatus,
 } from './engine/simulationEngine.js';
+import { getNovaBriefing } from './engine/novaHints.js';
 import TopBar from './components/TopBar.jsx';
 import SceneCanvas from './components/SceneCanvas.jsx';
 import ModuleListFallback from './components/ModuleListFallback.jsx';
@@ -251,8 +256,17 @@ export default function App() {
   const [hoveredCommand, setHoveredCommand] = useState(null);
   const [viewMode, setViewMode] = useState('3d');
   const [webglFallbackReason, setWebglFallbackReason] = useState(null);
-  const [tutorialOpen, setTutorialOpen] = useState(undefined);
+  const [activeSideTab, setActiveSideTab] = useState('module');
+  const [tutorialOpen, setTutorialOpen] = useState(() => {
+    try {
+      return !window.sessionStorage.getItem('aurora26_tutorial_seen_v1');
+    } catch {
+      return true;
+    }
+  });
   const [demoRunning, setDemoRunning] = useState(false);
+  const latestSimRef = useRef(null);
+  latestSimRef.current = ctrl.sim;
 
   useEffect(() => {
     let active = true;
@@ -293,19 +307,20 @@ export default function App() {
     return analyzeMissionStatus(ctrl.sim);
   }, [ctrl.sim]);
 
-  // Jüri sunumu için gizli kısayol: "D" tuşu NOVA önerilen planını adım adım oynatır
+  const novaBriefing = useMemo(() => {
+    if (!ctrl.sim) return null;
+    return getNovaBriefing(ctrl.sim);
+  }, [ctrl.sim]);
+
+  // Jüri sunumu için gizli 'D' kısayolu: Demo Hızlandırıcı (NOVA planını adım adım oynatır)
   useEffect(() => {
     const onKeyDown = (e) => {
-      if (
-        e.target instanceof HTMLInputElement ||
-        e.target instanceof HTMLTextAreaElement ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey
-      ) {
-        return;
-      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (e.key === 'd' || e.key === 'D') {
+        e.preventDefault();
+        setTutorialOpen(false);
         setDemoRunning((prev) => {
           const next = !prev;
           dispatch({
@@ -326,24 +341,46 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!demoRunning || !ctrl.sim || !missionAnalysis) return undefined;
-    if (missionAnalysis.status === 'ready_to_launch') {
-      const id = setTimeout(() => {
-        dispatch({ type: 'LAUNCH' });
-        setDemoRunning(false);
-      }, 900);
-      return () => clearTimeout(id);
-    }
-    if (missionAnalysis.status !== 'winnable' || !missionAnalysis.bestNextCommand) {
+    if (!demoRunning || !ctrl.sim) return undefined;
+
+    if (ctrl.sim.mission.departed || missionAnalysis?.status === 'unwinnable') {
       setDemoRunning(false);
       return undefined;
     }
-    const { bot_id, action_id } = missionAnalysis.bestNextCommand;
-    const id = setTimeout(() => {
-      dispatch({ type: 'EXECUTE_SINGLE', botId: bot_id, actionId: action_id });
-    }, 950);
-    return () => clearTimeout(id);
-  }, [demoRunning, ctrl.sim, missionAnalysis]);
+
+    const timer = setTimeout(() => {
+      const current = latestSimRef.current;
+      if (!current) return;
+      const briefing = getNovaBriefing(current);
+      if (briefing.status === 'ready_to_launch') {
+        dispatch({ type: 'LAUNCH' });
+        setDemoRunning(false);
+        return;
+      }
+      const nextCmd = briefing.tiers?.recommendedCommand;
+      if (nextCmd) {
+        dispatch({
+          type: 'EXECUTE_SINGLE',
+          botId: nextCmd.bot_id,
+          actionId: nextCmd.action_id,
+        });
+      } else {
+        setDemoRunning(false);
+      }
+    }, 1050);
+
+    return () => clearTimeout(timer);
+  }, [demoRunning, ctrl.sim, missionAnalysis?.status]);
+
+  const handleSelectModule = (moduleId) => {
+    dispatch({ type: 'SELECT_MODULE', moduleId });
+    setActiveSideTab('module');
+  };
+
+  const handleReset = () => {
+    setDemoRunning(false);
+    dispatch({ type: 'RESET' });
+  };
 
   if (loadError) {
     return (
@@ -365,16 +402,24 @@ export default function App() {
     );
   }
 
-  const handleReset = () => {
-    setDemoRunning(false);
-    dispatch({ type: 'RESET' });
-  };
-
   return (
     <div className="min-h-dvh bg-space-950 text-frost-50">
       <TopBar
         state={ctrl.sim}
         previewDeltas={previewDeltas}
+        canUndo={ctrl.history.length > 0 && !ctrl.sim.mission.departed}
+        onUndo={() => dispatch({ type: 'UNDO' })}
+        onReset={handleReset}
+      />
+
+      {/* Açılış Turu (Login yok, tek tık veya Esc ile atlanabilir) */}
+      <Tutorial open={tutorialOpen} onClose={() => setTutorialOpen(false)} />
+
+      {/* Görev Sonu Ekranları (Zafer 1–3★ + Strateji Tablosu / Kilitlenme Teşhisi) */}
+      <EndScreens
+        state={ctrl.sim}
+        missionAnalysis={missionAnalysis}
+        invalidAttempts={ctrl.invalidAttempts}
         canUndo={ctrl.history.length > 0 && !ctrl.sim.mission.departed}
         onUndo={() => dispatch({ type: 'UNDO' })}
         onReset={handleReset}
@@ -417,31 +462,38 @@ export default function App() {
 
       {/* Ana Görev Kontrol Izgarası */}
       <main className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-12">
-        {/* Sol 8 Sütun: 3D İstasyon Sahnesi / Erişilebilir Liste + Komuta Güvertesi + Mürettebat */}
+        {/* Sol 8 Sütun: 3D İstasyon Sahnesi / Erişilebilir Liste + Komuta Güvertesi */}
         <div className="space-y-4 lg:col-span-8">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wider text-frost-400">
-                Aurora-26 İstasyon Görünümü
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold uppercase tracking-wider text-frost-200">
+                  Aurora-26 İstasyon Görünümü
+                </span>
                 {demoRunning && (
-                  <span className="ml-2 rounded bg-aurora-gold/20 px-2 py-0.5 text-[11px] text-aurora-gold">
+                  <button
+                    type="button"
+                    onClick={() => setDemoRunning(false)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-aurora-emerald bg-aurora-emerald/15 px-3 py-0.5 text-sm font-semibold text-aurora-emerald hover:bg-aurora-emerald/25"
+                  >
+                    <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                     Demo Oynatılıyor (D ile durdur)
-                  </span>
+                  </button>
                 )}
-              </span>
+              </div>
 
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setTutorialOpen(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-space-700 bg-space-900 px-2.5 py-1 text-xs font-medium text-frost-200 transition hover:border-aurora-gold/60 hover:text-frost-50"
+                  className="inline-flex items-center gap-1 rounded-lg border border-space-700 bg-space-900 px-2.5 py-1 text-sm font-medium text-frost-200 transition hover:border-aurora-gold hover:text-frost-50"
                   title="Kısa görev turunu aç"
                 >
-                  <HelpCircle className="h-3.5 w-3.5 text-aurora-gold" aria-hidden="true" />
+                  <HelpCircle className="h-4 w-4 text-aurora-gold" aria-hidden="true" />
                   Görev Turu
                 </button>
 
-                <div className="inline-flex rounded-lg border border-space-700 bg-space-900 p-0.5 text-xs">
+                <div className="inline-flex rounded-lg border border-space-700 bg-space-900 p-0.5 text-sm">
                   <button
                     type="button"
                     onClick={() => setViewMode('3d')}
@@ -452,7 +504,7 @@ export default function App() {
                         : 'text-frost-200 hover:text-frost-50 disabled:opacity-40'
                     }`}
                   >
-                    <Box className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Box className="h-4 w-4" aria-hidden="true" />
                     3D Sahne
                   </button>
                   <button
@@ -464,7 +516,7 @@ export default function App() {
                         : 'text-frost-200 hover:text-frost-50'
                     }`}
                   >
-                    <List className="h-3.5 w-3.5" aria-hidden="true" />
+                    <List className="h-4 w-4" aria-hidden="true" />
                     Liste Modu
                   </button>
                 </div>
@@ -476,9 +528,7 @@ export default function App() {
                 state={ctrl.sim}
                 selectedModuleId={ctrl.selectedModuleId}
                 lastEvent={ctrl.lastEvent}
-                onModuleSelect={(moduleId) =>
-                  dispatch({ type: 'SELECT_MODULE', moduleId })
-                }
+                onModuleSelect={handleSelectModule}
                 onWebGLFallback={(reason) =>
                   setWebglFallbackReason(`WebGL kullanılamıyor (${reason})`)
                 }
@@ -487,9 +537,7 @@ export default function App() {
                   <ModuleListFallback
                     modules={ctrl.sim.modules}
                     selectedModuleId={ctrl.selectedModuleId}
-                    onModuleSelect={(moduleId) =>
-                      dispatch({ type: 'SELECT_MODULE', moduleId })
-                    }
+                    onModuleSelect={handleSelectModule}
                     fallbackReason="WebGL desteklenmediği için 2B erişilebilir moda geçildi"
                   />
                 }
@@ -498,12 +546,8 @@ export default function App() {
               <ModuleListFallback
                 modules={ctrl.sim.modules}
                 selectedModuleId={ctrl.selectedModuleId}
-                onModuleSelect={(moduleId) =>
-                  dispatch({ type: 'SELECT_MODULE', moduleId })
-                }
-                fallbackReason={
-                  webglFallbackReason ?? 'Klavye & erişilebilir liste modu aktif'
-                }
+                onModuleSelect={handleSelectModule}
+                fallbackReason={webglFallbackReason ?? 'Klavye & erişilebilir liste modu aktif'}
               />
             )}
           </div>
@@ -533,89 +577,127 @@ export default function App() {
             onUndo={() => dispatch({ type: 'UNDO' })}
             onReset={handleReset}
           />
-
-          <CrewPanel state={ctrl.sim} />
         </div>
 
-        {/* Sağ 4 Sütun: Modül Teşhis Grafiği + NOVA + Kalkış Kontrolü + Komut Günlüğü */}
+        {/* Sağ 4 Sütun: Kalkış Kontrolü + Sekmeli Teşhis / NOVA / Mürettebat / Günlük */}
         <aside className="space-y-4 lg:col-span-4">
-          <ModulePanel
-            state={ctrl.sim}
-            selectedModuleId={ctrl.selectedModuleId}
-            onSelectModule={(moduleId) =>
-              dispatch({ type: 'SELECT_MODULE', moduleId })
-            }
-          />
-
-          <NovaPanel
-            state={ctrl.sim}
-            onAddToQueue={(botId, actionId) =>
-              dispatch({ type: 'ADD_TO_QUEUE', botId, actionId })
-            }
-            onSelectModule={(moduleId) =>
-              dispatch({ type: 'SELECT_MODULE', moduleId })
-            }
-          />
-
           <LaunchChecklist
             state={ctrl.sim}
             onLaunch={() => dispatch({ type: 'LAUNCH' })}
           />
 
-          <section
-            aria-label="Görev Komut Kayıtları"
-            className="rounded-xl border border-space-700 bg-space-900 p-4"
+          {/* Sekme Seçici */}
+          <div
+            role="tablist"
+            aria-label="Görev Bilgi Panelleri"
+            className="grid grid-cols-4 gap-1 rounded-xl border border-space-700 bg-space-900 p-1 text-sm"
           >
-            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-frost-200">
-              <Terminal className="h-4 w-4 text-aurora-emerald" aria-hidden="true" />
-              Komut Günlüğü ({ctrl.sim.mission_logs.length})
-            </h2>
-            {ctrl.sim.mission_logs.length === 0 ? (
-              <p className="text-xs text-frost-400">
-                Henüz komut uygulanmadı. Başlamak için SCOUT ile &ldquo;Güç hattını tara&rdquo;
-                görevini deneyebilirsiniz.
-              </p>
-            ) : (
-              <ul className="max-h-60 space-y-1.5 overflow-y-auto pr-1 text-xs">
-                {[...ctrl.sim.mission_logs].reverse().map((entry) => (
-                  <li
-                    key={entry.id}
-                    className="rounded-lg border border-space-800 bg-space-950/70 px-3 py-2"
-                  >
-                    <div className="flex items-center justify-between font-mono text-frost-400">
-                      <span>{entry.sim_clock_utc}</span>
-                      <span>
-                        +{entry.deltas.duration_min}dk · {entry.deltas.energy}E ·{' '}
-                        {entry.deltas.oxygen}O₂
-                      </span>
-                    </div>
-                    <p className="mt-0.5 text-frost-50">
-                      <strong className="text-aurora-gold">{entry.bot_name}</strong>:{' '}
-                      {entry.action_name}
-                    </p>
-                  </li>
-                ))}
-              </ul>
+            {[
+              { id: 'module', label: 'Teşhis', icon: Activity },
+              {
+                id: 'nova',
+                label: 'NOVA',
+                icon: Sparkles,
+                alert: Boolean(novaBriefing?.oxygenWarning),
+              },
+              { id: 'crew', label: 'Ekip', icon: Users },
+              {
+                id: 'logs',
+                label: 'Günlük',
+                icon: Terminal,
+              },
+            ].map((tab) => {
+              const TabIcon = tab.icon;
+              const active = activeSideTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveSideTab(tab.id)}
+                  className={`relative flex items-center justify-center gap-1 rounded-lg px-2 py-2 font-semibold transition ${
+                    active
+                      ? 'bg-aurora-gold text-space-950'
+                      : 'text-frost-200 hover:bg-space-800 hover:text-frost-50'
+                  }`}
+                >
+                  <TabIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span className="truncate">{tab.label}</span>
+                  {tab.alert && !active && (
+                    <span
+                      className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-status-critical"
+                      aria-label="Oksijen uyarısı"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div role="tabpanel" aria-label="Seçili görev bilgi paneli">
+            {activeSideTab === 'module' && (
+              <ModulePanel
+                state={ctrl.sim}
+                selectedModuleId={ctrl.selectedModuleId}
+                onSelectModule={handleSelectModule}
+              />
             )}
-          </section>
+
+            {activeSideTab === 'nova' && (
+              <NovaPanel
+                state={ctrl.sim}
+                briefing={novaBriefing}
+                onAddToQueue={(botId, actionId) =>
+                  dispatch({ type: 'ADD_TO_QUEUE', botId, actionId })
+                }
+                onSelectModule={handleSelectModule}
+              />
+            )}
+
+            {activeSideTab === 'crew' && <CrewPanel state={ctrl.sim} />}
+
+            {activeSideTab === 'logs' && (
+              <section
+                aria-label="Görev Komut Kayıtları"
+                className="rounded-xl border border-space-700 bg-space-900 p-4"
+              >
+                <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-frost-200">
+                  <Terminal className="h-4 w-4 text-aurora-emerald" aria-hidden="true" />
+                  Komut Günlüğü ({ctrl.sim.mission_logs.length})
+                </h2>
+                {ctrl.sim.mission_logs.length === 0 ? (
+                  <p className="text-sm text-frost-400">
+                    Henüz komut uygulanmadı. Başlamak için SCOUT ile &ldquo;Güç hattını tara&rdquo;
+                    görevini deneyebilirsiniz.
+                  </p>
+                ) : (
+                  <ul className="max-h-96 space-y-2 overflow-y-auto pr-1 text-sm">
+                    {[...ctrl.sim.mission_logs].reverse().map((entry) => (
+                      <li
+                        key={entry.id}
+                        className="rounded-lg border border-space-800 bg-space-950/70 px-3 py-2"
+                      >
+                        <div className="flex items-center justify-between font-mono text-frost-400">
+                          <span>{entry.sim_clock_utc}</span>
+                          <span>
+                            +{entry.deltas.duration_min}dk · {entry.deltas.energy}E ·{' '}
+                            {entry.deltas.oxygen}O₂
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-frost-50">
+                          <strong className="text-aurora-gold">{entry.bot_name}</strong>:{' '}
+                          {entry.action_name}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
+          </div>
         </aside>
       </main>
-
-      {/* Açılış Turu (Atlanabilir, Login Yok) */}
-      <Tutorial
-        open={tutorialOpen}
-        onClose={() => setTutorialOpen(false)}
-      />
-
-      {/* Zafer / Başarısızlık Final Ekranları */}
-      <EndScreens
-        state={ctrl.sim}
-        missionAnalysis={missionAnalysis}
-        invalidAttempts={ctrl.invalidAttempts}
-        canUndo={ctrl.history.length > 0 && !ctrl.sim.mission.departed}
-        onUndo={() => dispatch({ type: 'UNDO' })}
-        onReset={handleReset}
-      />
     </div>
   );
 }

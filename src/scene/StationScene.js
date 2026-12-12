@@ -28,7 +28,7 @@ export class StationScene {
     this.rafId = null;
     this.clockStart = performance.now();
     this.lastFrameTime = this.clockStart;
-    this.frustumSize = 13.5;
+    this.frustumSize = 11.4;
 
     // 1. WebGLRenderer kurulumu
     this.renderer = new THREE.WebGLRenderer({

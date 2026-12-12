@@ -435,11 +435,14 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
     moduleEntries.set(cfg.id, {
       id: cfg.id,
       name: cfg.defaultName,
+      shortName: cfg.shortName || cfg.defaultName,
       status: 'nominal',
       healthPercent: 100,
       group,
       baseY: cfg.position[1],
       labelHeight: cfg.labelHeight,
+      labelOffsetX: cfg.labelOffsetX || 0,
+      labelOffsetY: cfg.labelOffsetY || 0,
       statusMat,
       alertRing,
       alertRingMat,
@@ -477,10 +480,11 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
       'aria-label',
       `${entry.name} — ${theme.labelTR} (%${entry.healthPercent})`
     );
+    entry.labelEl.setAttribute('title', `${entry.name} · ${theme.labelTR} (%${entry.healthPercent})`);
     entry.labelEl.setAttribute('aria-pressed', isSelected ? 'true' : 'false');
     entry.labelEl.innerHTML =
       `<span aria-hidden="true">${theme.icon}</span>` +
-      `<span>${entry.name}</span>` +
+      `<span>${entry.shortName}</span>` +
       `<span style="opacity:0.95;font-size:12px;letter-spacing:0.04em;padding-left:2px">${theme.labelTR}</span>`;
   }
 
@@ -604,8 +608,8 @@ export function createStationModules({ labelLayer = null, onLabelClick = null } 
         return;
       }
       entry.labelEl.style.display = 'inline-flex';
-      const x = (projVec.x * 0.5 + 0.5) * width;
-      const y = (-projVec.y * 0.5 + 0.5) * height;
+      const x = (projVec.x * 0.5 + 0.5) * width + entry.labelOffsetX;
+      const y = (-projVec.y * 0.5 + 0.5) * height + entry.labelOffsetY;
       entry.labelEl.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0) translate(-50%, -100%)`;
     });
   }
