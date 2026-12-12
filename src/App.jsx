@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Info, X, Terminal } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, X, Terminal, Box, List } from 'lucide-react';
 import {
   createInitialState,
   executeCommand,
@@ -9,6 +9,7 @@ import {
 } from './engine/simulationEngine.js';
 import { evaluateMissionScore } from './engine/scoring.js';
 import TopBar from './components/TopBar.jsx';
+import SceneCanvas from './components/SceneCanvas.jsx';
 import ModuleListFallback from './components/ModuleListFallback.jsx';
 import CommandDeck from './components/CommandDeck.jsx';
 import LaunchChecklist from './components/LaunchChecklist.jsx';
@@ -230,6 +231,8 @@ export default function App() {
   const [ctrl, dispatch] = useReducer(reducer, initialControllerState);
   const [loadError, setLoadError] = useState(null);
   const [hoveredCommand, setHoveredCommand] = useState(null);
+  const [viewMode, setViewMode] = useState('3d');
+  const [webglFallbackReason, setWebglFallbackReason] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -366,14 +369,76 @@ export default function App() {
 
       {/* Ana Görev Kontrol Izgarası */}
       <main className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-12">
-        {/* Sol 8 Sütun: İstasyon Görünümü (3D SceneCanvas #3 / Fallback) + Komuta Güvertesi */}
+        {/* Sol 8 Sütun: 3D İstasyon Sahnesi / Erişilebilir Liste + Komuta Güvertesi */}
         <div className="space-y-4 lg:col-span-8">
-          <ModuleListFallback
-            modules={ctrl.sim.modules}
-            selectedModuleId={ctrl.selectedModuleId}
-            onModuleSelect={(moduleId) => dispatch({ type: 'SELECT_MODULE', moduleId })}
-            fallbackReason="3D Sahne (#3) entegrasyonuna hazır · Tam klavye erişimi aktif"
-          />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-frost-400">
+                Aurora-26 İstasyon Görünümü
+              </span>
+              <div className="inline-flex rounded-lg border border-space-700 bg-space-900 p-0.5 text-xs">
+                <button
+                  type="button"
+                  onClick={() => setViewMode('3d')}
+                  disabled={Boolean(webglFallbackReason)}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                    viewMode === '3d' && !webglFallbackReason
+                      ? 'bg-aurora-gold text-space-950'
+                      : 'text-frost-200 hover:text-frost-50 disabled:opacity-40'
+                  }`}
+                >
+                  <Box className="h-3.5 w-3.5" aria-hidden="true" />
+                  3D Sahne
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewMode('list')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                    viewMode === 'list' || Boolean(webglFallbackReason)
+                      ? 'bg-aurora-gold text-space-950'
+                      : 'text-frost-200 hover:text-frost-50'
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" aria-hidden="true" />
+                  Liste Modu
+                </button>
+              </div>
+            </div>
+
+            {viewMode === '3d' && !webglFallbackReason ? (
+              <SceneCanvas
+                state={ctrl.sim}
+                selectedModuleId={ctrl.selectedModuleId}
+                lastEvent={ctrl.lastEvent}
+                onModuleSelect={(moduleId) =>
+                  dispatch({ type: 'SELECT_MODULE', moduleId })
+                }
+                onWebGLFallback={(reason) =>
+                  setWebglFallbackReason(`WebGL kullanılamıyor (${reason})`)
+                }
+                className="h-[420px]"
+                fallback={
+                  <ModuleListFallback
+                    modules={ctrl.sim.modules}
+                    selectedModuleId={ctrl.selectedModuleId}
+                    onModuleSelect={(moduleId) =>
+                      dispatch({ type: 'SELECT_MODULE', moduleId })
+                    }
+                    fallbackReason="WebGL desteklenmediği için 2B erişilebilir moda geçildi"
+                  />
+                }
+              />
+            ) : (
+              <ModuleListFallback
+                modules={ctrl.sim.modules}
+                selectedModuleId={ctrl.selectedModuleId}
+                onModuleSelect={(moduleId) =>
+                  dispatch({ type: 'SELECT_MODULE', moduleId })
+                }
+                fallbackReason={webglFallbackReason ?? 'Klavye & erişilebilir liste modu aktif'}
+              />
+            )}
+          </div>
 
           <CommandDeck
             state={ctrl.sim}
