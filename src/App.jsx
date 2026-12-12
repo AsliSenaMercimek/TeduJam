@@ -1,18 +1,235 @@
-import { useEffect, useState } from 'react';
-import { Rocket, RotateCcw, AlertTriangle } from 'lucide-react';
+import { useEffect, useMemo, useReducer, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Info, X, Terminal } from 'lucide-react';
+import {
+  createInitialState,
+  executeCommand,
+  previewCommand,
+  launchCapsule,
+  analyzeMissionStatus,
+} from './engine/simulationEngine.js';
+import { evaluateMissionScore } from './engine/scoring.js';
+import TopBar from './components/TopBar.jsx';
+import ModuleListFallback from './components/ModuleListFallback.jsx';
+import CommandDeck from './components/CommandDeck.jsx';
+import LaunchChecklist from './components/LaunchChecklist.jsx';
 
-/**
- * Aurora-26 — Operation Homecoming
- * Ortak Bileşen Sözleşmesi (Contract):
- * - Engine (src/engine/*): Saf, deterministik state fonksiyonları.
- * - 3D Scene (src/scene/* + SceneCanvas.jsx): Sadece { state, selectedModuleId, lastEvent, onModuleSelect, onWebGLFallback } alır.
- * - Panels (src/components/*): State ve callback'leri props olarak alır.
- */
+const initialControllerState = {
+  rawDataset: null,
+  sim: null,
+  history: [],
+  queue: [],
+  selectedBotId: 'scout',
+  selectedModuleId: 'power',
+  invalidAttempts: 0,
+  lastEvent: null,
+  toast: null,
+  shakeActionId: null,
+};
+
+function reducer(ctrl, action) {
+  switch (action.type) {
+    case 'INIT_DATA': {
+      return {
+        ...initialControllerState,
+        rawDataset: action.payload,
+        sim: createInitialState(action.payload),
+      };
+    }
+
+    case 'RESET': {
+      if (!ctrl.rawDataset) return ctrl;
+      return {
+        ...initialControllerState,
+        rawDataset: ctrl.rawDataset,
+        sim: createInitialState(ctrl.rawDataset),
+        toast: {
+          kind: 'info',
+          messageTR: 'Görev başlangıç durumuna sıfırlandı (22:00 UTC).',
+        },
+      };
+    }
+
+    case 'UNDO': {
+      if (ctrl.history.length === 0) return ctrl;
+      const previousSim = ctrl.history[ctrl.history.length - 1];
+      return {
+        ...ctrl,
+        sim: previousSim,
+        history: ctrl.history.slice(0, -1),
+        lastEvent: { type: 'undo', timestamp: Date.now() },
+        toast: {
+          kind: 'info',
+          messageTR: 'Son komut geri alındı.',
+        },
+      };
+    }
+
+    case 'SELECT_BOT':
+      return { ...ctrl, selectedBotId: action.botId };
+
+    case 'SELECT_MODULE':
+      return { ...ctrl, selectedModuleId: action.moduleId };
+
+    case 'ADD_TO_QUEUE':
+      return {
+        ...ctrl,
+        queue: [...ctrl.queue, { bot_id: action.botId, action_id: action.actionId }],
+        toast: {
+          kind: 'info',
+          messageTR: `Kuyruğa eklendi: ${action.botId.toUpperCase()} → ${action.actionId}`,
+        },
+      };
+
+    case 'REMOVE_FROM_QUEUE':
+      return {
+        ...ctrl,
+        queue: ctrl.queue.filter((_, idx) => idx !== action.index),
+      };
+
+    case 'CLEAR_QUEUE':
+      return { ...ctrl, queue: [] };
+
+    case 'EXECUTE_SINGLE': {
+      if (!ctrl.sim) return ctrl;
+      const res = executeCommand(ctrl.sim, action.botId, action.actionId);
+      if (!res.ok) {
+        return {
+          ...ctrl,
+          invalidAttempts: ctrl.invalidAttempts + 1,
+          shakeActionId: action.actionId,
+          toast: {
+            kind: 'error',
+            messageTR: res.error.messageTR,
+          },
+        };
+      }
+      return {
+        ...ctrl,
+        history: [...ctrl.history, ctrl.sim],
+        sim: res.state,
+        selectedModuleId: res.log.module_id,
+        shakeActionId: null,
+        lastEvent: { type: 'command', log: res.log },
+        toast: {
+          kind: 'success',
+          messageTR: `${res.log.bot_name}: "${res.log.action_name}" tamamlandı (+${res.deltas.duration_min} dk, ${res.deltas.energy}E, ${res.deltas.oxygen}O₂).`,
+        },
+      };
+    }
+
+    case 'EXECUTE_NEXT_QUEUE': {
+      if (!ctrl.sim || ctrl.queue.length === 0) return ctrl;
+      const [first, ...rest] = ctrl.queue;
+      const res = executeCommand(ctrl.sim, first.bot_id, first.action_id);
+      if (!res.ok) {
+        return {
+          ...ctrl,
+          invalidAttempts: ctrl.invalidAttempts + 1,
+          shakeActionId: first.action_id,
+          toast: {
+            kind: 'error',
+            messageTR: `Kuyruk adımı reddedildi: ${res.error.messageTR}`,
+          },
+        };
+      }
+      return {
+        ...ctrl,
+        history: [...ctrl.history, ctrl.sim],
+        sim: res.state,
+        queue: rest,
+        selectedModuleId: res.log.module_id,
+        shakeActionId: null,
+        lastEvent: { type: 'command', log: res.log },
+        toast: {
+          kind: 'success',
+          messageTR: `${res.log.bot_name}: "${res.log.action_name}" uygulandı.`,
+        },
+      };
+    }
+
+    case 'EXECUTE_ALL_QUEUE': {
+      if (!ctrl.sim || ctrl.queue.length === 0) return ctrl;
+      let current = ctrl.sim;
+      const newHistory = [...ctrl.history];
+      let executedCount = 0;
+      let lastLog = null;
+
+      for (let i = 0; i < ctrl.queue.length; i += 1) {
+        const cmd = ctrl.queue[i];
+        const res = executeCommand(current, cmd.bot_id, cmd.action_id);
+        if (!res.ok) {
+          return {
+            ...ctrl,
+            history: newHistory,
+            sim: current,
+            queue: ctrl.queue.slice(i),
+            invalidAttempts: ctrl.invalidAttempts + 1,
+            shakeActionId: cmd.action_id,
+            lastEvent: lastLog ? { type: 'command', log: lastLog } : ctrl.lastEvent,
+            toast: {
+              kind: 'error',
+              messageTR: `${executedCount} adım uygulandı, sonra durduruldu: ${res.error.messageTR}`,
+            },
+          };
+        }
+        newHistory.push(current);
+        current = res.state;
+        lastLog = res.log;
+        executedCount += 1;
+      }
+
+      return {
+        ...ctrl,
+        history: newHistory,
+        sim: current,
+        queue: [],
+        selectedModuleId: lastLog?.module_id ?? ctrl.selectedModuleId,
+        shakeActionId: null,
+        lastEvent: lastLog ? { type: 'command', log: lastLog } : ctrl.lastEvent,
+        toast: {
+          kind: 'success',
+          messageTR: `Plan kuyruğundaki ${executedCount} adım başarıyla tamamlandı.`,
+        },
+      };
+    }
+
+    case 'LAUNCH': {
+      if (!ctrl.sim) return ctrl;
+      const res = launchCapsule(ctrl.sim);
+      if (!res.ok) {
+        return {
+          ...ctrl,
+          toast: {
+            kind: 'error',
+            messageTR: res.messageTR,
+          },
+        };
+      }
+      return {
+        ...ctrl,
+        history: [...ctrl.history, ctrl.sim],
+        sim: res.state,
+        queue: [],
+        lastEvent: { type: 'launch', arrivalTime: res.arrivalTime },
+        toast: {
+          kind: 'success',
+          messageTR: 'Kapsül ayrıldı! Mürettebat Noel sabahı Dünya’ya ulaşıyor!',
+        },
+      };
+    }
+
+    case 'CLEAR_TOAST':
+      return { ...ctrl, toast: null, shakeActionId: null };
+
+    default:
+      return ctrl;
+  }
+}
+
 export default function App() {
-  const [rawDataset, setRawDataset] = useState(null);
-  const [state, setState] = useState(null);
-  const [selectedModuleId, setSelectedModuleId] = useState('power');
-  const [error, setError] = useState(null);
+  const [ctrl, dispatch] = useReducer(reducer, initialControllerState);
+  const [loadError, setLoadError] = useState(null);
+  const [hoveredCommand, setHoveredCommand] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -22,12 +239,10 @@ export default function App() {
         return res.json();
       })
       .then((data) => {
-        if (!active) return;
-        setRawDataset(data);
-        setState(structuredClone(data));
+        if (active) dispatch({ type: 'INIT_DATA', payload: data });
       })
       .catch((err) => {
-        if (active) setError(err.message);
+        if (active) setLoadError(err.message);
       });
 
     return () => {
@@ -35,25 +250,44 @@ export default function App() {
     };
   }, []);
 
-  const handleReset = () => {
-    if (!rawDataset) return;
-    setState(structuredClone(rawDataset));
-    setSelectedModuleId('power');
-  };
+  // Kısa titreşim/toast temizleme
+  useEffect(() => {
+    if (!ctrl.shakeActionId) return;
+    const id = setTimeout(() => {
+      dispatch({ type: 'CLEAR_TOAST' });
+    }, 4500);
+    return () => clearTimeout(id);
+  }, [ctrl.shakeActionId]);
 
-  if (error) {
+  const previewDeltas = useMemo(() => {
+    if (!ctrl.sim || !hoveredCommand) return null;
+    const p = previewCommand(ctrl.sim, hoveredCommand.bot_id, hoveredCommand.action_id);
+    return p.ok ? p.deltas : null;
+  }, [ctrl.sim, hoveredCommand]);
+
+  const missionAnalysis = useMemo(() => {
+    if (!ctrl.sim) return null;
+    return analyzeMissionStatus(ctrl.sim);
+  }, [ctrl.sim]);
+
+  const scoreSummary = useMemo(() => {
+    if (!ctrl.sim?.mission?.departed) return null;
+    return evaluateMissionScore(ctrl.sim, { invalidAttempts: ctrl.invalidAttempts });
+  }, [ctrl.sim, ctrl.invalidAttempts]);
+
+  if (loadError) {
     return (
       <main className="flex min-h-dvh items-center justify-center p-6">
         <div className="max-w-md rounded-xl border border-status-critical/50 bg-space-900 p-6 text-center">
           <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-status-critical" />
           <h1 className="text-lg font-semibold">Görev Verisi Yüklenemedi</h1>
-          <p className="mt-2 text-sm text-frost-200">{error}</p>
+          <p className="mt-2 text-sm text-frost-200">{loadError}</p>
         </div>
       </main>
     );
   }
 
-  if (!state) {
+  if (!ctrl.sim) {
     return (
       <main className="flex min-h-dvh items-center justify-center p-6">
         <p className="text-frost-200">Aurora-26 telemetri bağlantısı kuruluyor...</p>
@@ -61,86 +295,156 @@ export default function App() {
     );
   }
 
-  const simDate = new Date(
-    Date.parse(state.meta.as_of) + state.mission.elapsed_min * 60000
-  );
-  const simClockUTC = simDate.toISOString().slice(11, 16) + ' UTC';
-
   return (
     <div className="min-h-dvh bg-space-950 text-frost-50">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-space-700 bg-space-900/90 px-5 py-3">
-        <div className="flex items-center gap-3">
-          <Rocket className="h-6 w-6 text-aurora-gold" aria-hidden="true" />
-          <div>
-            <h1 className="text-base font-bold tracking-wide">
-              AURORA-26 · OPERATION HOMECOMING
-            </h1>
-            <p className="text-xs text-frost-400">
-              Simülasyon Saati: <span className="font-mono text-frost-50">{simClockUTC}</span> ·
-              Kalan Pencere: <span className="font-mono text-aurora-gold">
-                {state.mission.departure_deadline_min - state.mission.elapsed_min} dk
-              </span>
-            </p>
-          </div>
-        </div>
+      <TopBar
+        state={ctrl.sim}
+        previewDeltas={previewDeltas}
+        canUndo={ctrl.history.length > 0 && !ctrl.sim.mission.departed}
+        onUndo={() => dispatch({ type: 'UNDO' })}
+        onReset={() => dispatch({ type: 'RESET' })}
+      />
 
-        <div className="flex items-center gap-4 text-sm">
-          <span>
-            Enerji: <strong className="font-mono">{state.resources.energy_units}</strong>
-          </span>
-          <span>
-            Oksijen: <strong className="font-mono">{state.resources.oxygen_units}</strong>
-          </span>
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-space-700 bg-space-800 px-3 py-1.5 text-sm font-medium text-frost-50 transition hover:border-aurora-gold/60 hover:bg-space-700"
+      {/* Canlı Toast Bildirimi (Hata / Başarı / Bilgi) */}
+      {ctrl.toast && (
+        <div className="mx-auto max-w-[1440px] px-4 pt-3">
+          <div
+            role={ctrl.toast.kind === 'error' ? 'alert' : 'status'}
+            className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-2.5 text-sm font-medium ${
+              ctrl.toast.kind === 'error'
+                ? 'border-status-critical bg-status-critical/15 text-frost-50'
+                : ctrl.toast.kind === 'success'
+                  ? 'border-status-nominal/60 bg-status-nominal/15 text-frost-50'
+                  : 'border-aurora-gold/40 bg-space-900 text-frost-200'
+            }`}
           >
-            <RotateCcw className="h-4 w-4" aria-hidden="true" />
-            Reset Mission
-          </button>
-        </div>
-      </header>
-
-      <main className="mx-auto grid max-w-7xl gap-4 p-4 lg:grid-cols-12">
-        <section className="rounded-xl border border-space-700 bg-space-900 p-4 lg:col-span-8">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-frost-400">
-            İstasyon Modülleri (3D Sahne &amp; Fallback Alanı)
-          </h2>
-          <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-            {state.modules.map((mod) => (
-              <button
-                key={mod.id}
-                type="button"
-                onClick={() => setSelectedModuleId(mod.id)}
-                className={`rounded-lg border p-3 text-left transition ${
-                  selectedModuleId === mod.id
-                    ? 'border-aurora-gold bg-space-800'
-                    : 'border-space-700 bg-space-950/60 hover:border-frost-400/50'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{mod.name}</span>
-                  <span className="rounded px-1.5 py-0.5 text-xs font-mono uppercase bg-space-700">
-                    {mod.status}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-frost-400">
-                  Sağlık: %{mod.health_percent} · {mod.reading} {mod.unit}
-                </p>
-              </button>
-            ))}
+            <div className="flex items-center gap-2">
+              {ctrl.toast.kind === 'error' ? (
+                <AlertTriangle className="h-4 w-4 shrink-0 text-status-critical" />
+              ) : ctrl.toast.kind === 'success' ? (
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-status-nominal" />
+              ) : (
+                <Info className="h-4 w-4 shrink-0 text-aurora-gold" />
+              )}
+              <span>{ctrl.toast.messageTR}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: 'CLEAR_TOAST' })}
+              aria-label="Bildirimi kapat"
+              className="text-frost-400 hover:text-frost-50"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-        </section>
+        </div>
+      )}
 
-        <aside className="rounded-xl border border-space-700 bg-space-900 p-4 lg:col-span-4">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wider text-frost-400">
-            Seçili Modül: {selectedModuleId}
-          </h2>
-          <p className="text-sm text-frost-200">
-            İskelet kuruldu. Motor (#2, #4), 3D sahne (#3, #5) ve paneller (#6, #7, #8) bu
-            sözleşme üzerinden paralel geliştirilebilir.
-          </p>
+      {/* Zafer Özeti Banner (EndScreens.jsx #8 entegrasyonu öncesi geçici özet) */}
+      {scoreSummary && (
+        <div className="mx-auto max-w-[1440px] px-4 pt-3">
+          <div className="rounded-xl border border-aurora-gold/60 bg-gradient-to-r from-space-900 via-space-800 to-space-900 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-aurora-gold">
+                  {'★'.repeat(scoreSummary.stars)}
+                  {'☆'.repeat(3 - scoreSummary.stars)} · {scoreSummary.strategyLabelTR}
+                </h2>
+                <p className="mt-1 text-sm text-frost-50">{scoreSummary.summaryTR}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => dispatch({ type: 'RESET' })}
+                className="rounded-lg bg-aurora-gold px-4 py-2 text-sm font-bold text-space-950 hover:opacity-90"
+              >
+                Tekrar Oyna
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Ana Görev Kontrol Izgarası */}
+      <main className="mx-auto grid max-w-[1440px] gap-4 p-4 lg:grid-cols-12">
+        {/* Sol 8 Sütun: İstasyon Görünümü (3D SceneCanvas #3 / Fallback) + Komuta Güvertesi */}
+        <div className="space-y-4 lg:col-span-8">
+          <ModuleListFallback
+            modules={ctrl.sim.modules}
+            selectedModuleId={ctrl.selectedModuleId}
+            onModuleSelect={(moduleId) => dispatch({ type: 'SELECT_MODULE', moduleId })}
+            fallbackReason="3D Sahne (#3) entegrasyonuna hazır · Tam klavye erişimi aktif"
+          />
+
+          <CommandDeck
+            state={ctrl.sim}
+            missionAnalysis={missionAnalysis}
+            selectedBotId={ctrl.selectedBotId}
+            onSelectBot={(botId) => dispatch({ type: 'SELECT_BOT', botId })}
+            queue={ctrl.queue}
+            onAddToQueue={(botId, actionId) =>
+              dispatch({ type: 'ADD_TO_QUEUE', botId, actionId })
+            }
+            onRemoveFromQueue={(index) =>
+              dispatch({ type: 'REMOVE_FROM_QUEUE', index })
+            }
+            onClearQueue={() => dispatch({ type: 'CLEAR_QUEUE' })}
+            onExecuteSingle={(botId, actionId) =>
+              dispatch({ type: 'EXECUTE_SINGLE', botId, actionId })
+            }
+            onExecuteNextInQueue={() => dispatch({ type: 'EXECUTE_NEXT_QUEUE' })}
+            onExecuteAllQueue={() => dispatch({ type: 'EXECUTE_ALL_QUEUE' })}
+            hoveredCommand={hoveredCommand}
+            onHoverCommand={setHoveredCommand}
+            shakeActionId={ctrl.shakeActionId}
+            canUndo={ctrl.history.length > 0 && !ctrl.sim.mission.departed}
+            onUndo={() => dispatch({ type: 'UNDO' })}
+            onReset={() => dispatch({ type: 'RESET' })}
+          />
+        </div>
+
+        {/* Sağ 4 Sütun: Kalkış Kontrolü + Görev Günlüğü (ModulePanel/NovaPanel/CrewPanel #7 burada bağlanacak) */}
+        <aside className="space-y-4 lg:col-span-4">
+          <LaunchChecklist
+            state={ctrl.sim}
+            onLaunch={() => dispatch({ type: 'LAUNCH' })}
+          />
+
+          <section
+            aria-label="Görev Komut Kayıtları"
+            className="rounded-xl border border-space-700 bg-space-900 p-4"
+          >
+            <h2 className="mb-2 flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-frost-200">
+              <Terminal className="h-4 w-4 text-aurora-emerald" aria-hidden="true" />
+              Komut Günlüğü ({ctrl.sim.mission_logs.length})
+            </h2>
+            {ctrl.sim.mission_logs.length === 0 ? (
+              <p className="text-xs text-frost-400">
+                Henüz komut uygulanmadı. Başlamak için SCOUT ile &ldquo;Güç hattını tara&rdquo;
+                görevini deneyebilirsiniz.
+              </p>
+            ) : (
+              <ul className="max-h-72 space-y-1.5 overflow-y-auto pr-1 text-xs">
+                {[...ctrl.sim.mission_logs].reverse().map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="rounded-lg border border-space-800 bg-space-950/70 px-3 py-2"
+                  >
+                    <div className="flex items-center justify-between font-mono text-frost-400">
+                      <span>{entry.sim_clock_utc}</span>
+                      <span>
+                        +{entry.deltas.duration_min}dk · {entry.deltas.energy}E ·{' '}
+                        {entry.deltas.oxygen}O₂
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-frost-50">
+                      <strong className="text-aurora-gold">{entry.bot_name}</strong>:{' '}
+                      {entry.action_name}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </aside>
       </main>
     </div>
